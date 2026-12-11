@@ -1,0 +1,13 @@
+# Robô PD Orçamentária (SIAFE-Rio2)
+
+Um botão de favoritos (sem extensão e sem instalar programa):
+
+- `pd.js` – **▶ Robô PD** (roda no SIAFE-Rio2, já logado): abre a planilha do Excel (.xlsx/.csv) ou linhas coladas, confere cada linha e emite as PDs Orçamentárias uma por uma, com o SIAFE dentro de um quadro na própria aba (painel à esquerda, SIAFE à direita). Para antes de contabilizar cada PD para a pessoa conferir (dá para desligar), anota o número da PD e copia o resultado para o Excel.
+
+Substitui o script antigo em Node/Puppeteer, que tinha usuário e senha no código. Aqui o login é o da própria pessoa, com MFA.
+
+Página de instalação e conferência da planilha (GitHub Pages): `index.html`. Tutorial resumido: `TUTORIAL.md`.
+
+Teste numa cópia simulada das telas do SIAFE: `node testes/teste-mock.js` (precisa do Playwright).
+
+Feito por Matheus André dos Santos Mendonça – ID 51612119

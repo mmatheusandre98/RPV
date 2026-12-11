@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Robô PD Orçamentária – SIAFE-Rio2</title>
+<meta name="claude:search" content="Página de instalação e conferência de um robô que emite PDs Orçamentárias em lote no SIAFE-Rio2. A pessoa abre a planilha do Excel ou cola as linhas, vê quais estão prontas ou com erro e arrasta um botão de favorito (bookmarklet) que abre o robô ao lado do SIAFE. Visual azul institucional com cartões e passos numerados.">
+<style>
+  :root{--azul:#0b5cad;--azul-esc:#08427d;--azul-cl:#e8f1fb;--txt:#1d2733;--cinza:#5f6b7a;--borda:#d9e3ef;--ok:#107c10;--okf:#e3f4e3;--er:#a4262c;--erf:#fde7e9;--an:#8a6d00;--anf:#fff6e0}
+  *{box-sizing:border-box;min-width:0}
+  body{margin:0;font:16px/1.6 "Segoe UI",system-ui,Arial,sans-serif;color:var(--txt);background:#f4f7fb;overflow-x:clip}
+  a{color:var(--azul)}
+  .topo{background:linear-gradient(135deg,var(--azul-esc),var(--azul));color:#fff;padding:48px 20px 64px}
+  .topo .in{max-width:900px;margin:0 auto}
+  .topo h1{margin:0 0 8px;font-size:34px;letter-spacing:-.5px;line-height:1.15}
+  .topo p{margin:0;font-size:18px;opacity:.92;max-width:680px}
+  .wrap{max-width:900px;margin:-36px auto 0;padding:0 20px 40px}
+  .resumo{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:28px}
+  .resumo div{background:#fff;border:1px solid var(--borda);border-radius:12px;padding:16px 18px;box-shadow:0 4px 14px rgba(11,92,173,.08)}
+  .resumo b{display:block;color:var(--azul);font-size:13px;text-transform:uppercase;letter-spacing:.5px}
+  .resumo span{font-size:15px}
+  section{background:#fff;border:1px solid var(--borda);border-radius:14px;padding:26px 28px;margin-bottom:22px;box-shadow:0 4px 14px rgba(11,92,173,.06)}
+  section h2{margin:0 0 4px;font-size:23px;display:flex;align-items:center;gap:12px}
+  section h2 .n{background:var(--azul);color:#fff;border-radius:50%;width:34px;height:34px;display:inline-flex;align-items:center;justify-content:center;font-size:17px;flex:none}
+  section .quando{color:var(--cinza);margin:0 0 18px 46px}
+  .passo{display:flex;gap:14px;margin:18px 0}
+  .passo .b{flex:none;width:28px;height:28px;border-radius:50%;border:2px solid var(--azul);color:var(--azul);font-weight:700;display:flex;align-items:center;justify-content:center;font-size:14px;margin-top:1px}
+  .passo .c{flex:1}
+  .passo .c p{margin:0 0 6px}
+  kbd{background:#fff;border:1px solid #b9c6d6;border-bottom-width:3px;border-radius:5px;padding:1px 7px;font:600 14px Consolas,monospace}
+  code{background:var(--azul-cl);color:var(--azul-esc);padding:1px 6px;border-radius:4px;font-size:14px;word-break:break-word}
+  .legenda{font-size:13px;color:var(--cinza);margin:4px 0 0}
+  .botoes{display:flex;gap:14px;flex-wrap:wrap;margin:12px 0 6px;align-items:center}
+  .bm{display:inline-flex;align-items:center;gap:8px;padding:12px 20px;border-radius:8px;background:var(--azul);color:#fff!important;text-decoration:none;font-weight:600;font-size:16px;cursor:grab;box-shadow:0 3px 0 var(--azul-esc)}
+  .bm:active{cursor:grabbing}
+  .bt{display:inline-flex;align-items:center;min-height:42px;padding:0 16px;border-radius:8px;border:1px solid var(--azul);background:#fff;color:var(--azul);font:600 15px "Segoe UI",system-ui,sans-serif;cursor:pointer}
+  .bt.cheio{background:var(--azul);color:#fff}
+  .bt:focus-visible,.bm:focus-visible,textarea:focus{outline:3px solid #9cc3ea;outline-offset:2px}
+  .navegador{border:1px solid var(--borda);border-radius:10px;overflow:hidden;margin:12px 0 4px;background:#fff;font-size:13px}
+  .navegador .barra{background:#eef2f7;padding:8px 12px;display:flex;gap:8px;align-items:center}
+  .navegador .url{flex:1;background:#fff;border-radius:16px;padding:4px 12px;color:#6b7785;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+  .navegador .fav{background:#f8fafc;border-top:1px solid #e3e9f0;padding:6px 12px;display:flex;gap:14px;align-items:center;color:#445;flex-wrap:wrap}
+  .navegador .fav .novo{background:var(--azul-cl);border:1px dashed var(--azul);color:var(--azul-esc);border-radius:6px;padding:2px 10px;font-weight:600}
+  .navegador .tela{display:grid;grid-template-columns:150px 1fr;min-height:96px}
+  .navegador .tela .esq{border-right:1px solid #e3e9f0}
+  .navegador .tela .esq b{display:block;background:var(--azul);color:#fff;padding:5px 8px;font-size:12px}
+  .navegador .tela .esq div{padding:4px 8px;border-bottom:1px solid #eee;font-size:12px}
+  .navegador .tela .dir{display:flex;align-items:center;justify-content:center;color:#9aa6b4}
+  .fluxo{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:8px 0 4px}
+  .fluxo div{background:var(--azul-cl);border-radius:8px;padding:10px;font-size:14px;text-align:center}
+  .fluxo div.voce{background:var(--anf);color:#7a5600;font-weight:600}
+  textarea{width:100%;min-height:130px;font:13px/1.45 Consolas,monospace;padding:10px;border:1px solid var(--borda);border-radius:8px;resize:vertical}
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:14px 0}
+  .kpis div{background:#f8fafc;border:1px solid var(--borda);border-radius:10px;padding:10px 12px;font-size:14px;color:var(--cinza)}
+  .kpis b{display:block;font-size:22px;color:var(--txt);white-space:nowrap}
+  .scroll{overflow-x:auto}
+  table{border-collapse:collapse;width:100%;font-size:14px;margin:8px 0}
+  th,td{border-bottom:1px solid #edf1f5;padding:6px 8px;text-align:left;vertical-align:top}
+  th{color:var(--cinza);font-weight:600}
+  td.num{text-align:right;white-space:nowrap}
+  .st{display:inline-block;padding:1px 9px;border-radius:10px;font-size:12px;font-weight:600;white-space:nowrap}
+  .st.ok{background:var(--okf);color:var(--ok)}.st.er{background:var(--erf);color:var(--er)}
+  .er{color:var(--er);font-size:13px}.an{color:var(--an);font-size:13px}
+  .dica{background:var(--anf);border:1px solid #f0dca0;border-radius:10px;padding:12px 16px;font-size:15px;margin-top:14px}
+  ul.lista{margin:6px 0;padding-left:20px}ul.lista li{margin:4px 0}
+  footer{max-width:900px;margin:0 auto;padding:10px 20px 30px;display:flex;justify-content:flex-end}
+  footer div{text-align:right;font-size:13px;color:var(--cinza);line-height:1.4}
+  footer b{color:var(--azul-esc)}
+  @media (max-width:700px){.resumo,.fluxo{grid-template-columns:1fr}.kpis{grid-template-columns:1fr 1fr}section{padding:20px 18px}section .quando{margin-left:0}.topo h1{font-size:28px}}
+</style>
+</head>
+<body>
+
+<div class="topo"><div class="in">
+  <h1>Robô PD Orçamentária</h1>
+  <p>Emite as PDs Orçamentárias no SIAFE-Rio2 a partir da planilha do Excel, uma por uma, e anota o número de cada PD. Não instala nenhum programa: é um botão na barra de favoritos.</p>
+</div></div>
+
+<div class="wrap">
+
+<div class="resumo">
+  <div><b>Parte 1 · uma vez só</b><span>Colocar o botão nos favoritos</span></div>
+  <div><b>Parte 2 · antes de rodar</b><span>Abrir a planilha e conferir as linhas</span></div>
+  <div><b>Parte 3 · SIAFE-Rio2</b><span>Emitir as PDs e copiar o resultado</span></div>
+</div>
+
+<!-- ============================== 1 ============================== -->
+<section>
+  <h2><span class="n">1</span>Instalar o botão</h2>
+  <p class="quando">Só na primeira vez. Funciona no Chrome e no Edge.</p>
+
+  <div class="passo"><div class="b">a</div><div class="c">
+    <p>Deixe a <b>barra de favoritos</b> aparecendo no navegador. Aperte ao mesmo tempo:</p>
+    <p><kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>B</kbd></p>
+  </div></div>
+
+  <div class="passo"><div class="b">b</div><div class="c">
+    <p><b>Clique, segure e arraste</b> o botão abaixo até a barra de favoritos, e solte. <u>Não clique</u> nele aqui nesta página.</p>
+    <div class="botoes">
+      <a class="bm" id="bm" href="#" data-src="pd.js" title="Arraste para a barra de favoritos">▶ Robô PD</a>
+      <button class="bt" id="bCopiar" type="button">Copiar o botão</button>
+      <span id="cpMsg" class="legenda" role="status"></span>
+    </div>
+    <p class="legenda">Se não der para arrastar: clique em <b>Copiar o botão</b>, crie um favorito qualquer, clique nele com o botão direito → <b>Editar</b> e cole no campo <b>URL</b>.</p>
+    <div class="navegador">
+      <div class="barra"><span>←&nbsp; →&nbsp; ⟳</span><span class="url">siafe2.fazenda.rj.gov.br/Siafe/faces/…</span></div>
+      <div class="fav"><span>★ Favoritos</span><span class="novo">▶ Robô PD</span></div>
+      <div class="tela"><div class="esq"><b>Robô PD Orçamentária</b><div>Linha 1 · OK</div><div>Linha 2 · Em andamento</div><div>Linha 3 · Na fila</div></div><div class="dir">(SIAFE-Rio2)</div></div>
+    </div>
+    <p class="legenda">Quando sair uma versão nova, é só arrastar de novo e substituir o antigo.</p>
+  </div></div>
+</section>
+
+<!-- ============================== 2 ============================== -->
+<section id="conferir">
+  <h2><span class="n">2</span>Conferir a planilha</h2>
+  <p class="quando">Opcional, mas evita erro no SIAFE. O painel do robô faz a mesma conferência. Nada sai do seu computador.</p>
+  <div class="botoes">
+    <label class="bt cheio" for="arq">📂 Abrir planilha do Excel</label>
+    <input type="file" id="arq" accept=".xlsx,.csv,.txt" style="position:absolute;opacity:0;width:1px;height:1px">
+    <button class="bt" id="bEx" type="button">Ver exemplo</button>
+    <span id="arqMsg" class="legenda" role="status"></span>
+  </div>
+  <p class="legenda">Arquivo .xlsx ou .csv (lê a primeira aba). Ou copie as linhas no Excel e cole aqui embaixo.</p>
+  <textarea id="txt" spellcheck="false" placeholder="Cole aqui as linhas copiadas do Excel (colunas A a L)"></textarea>
+  <div class="botoes"><button class="bt" id="bConf" type="button">Conferir o que colei</button><button class="bt" id="bLimpa" type="button">Limpar</button></div>
+  <div id="res"></div>
+
+  <details style="margin-top:14px"><summary>Colunas da planilha (A a L)</summary>
+    <div class="scroll"><table><thead><tr><th>Col.</th><th>Campo no SIAFE</th><th>Exemplo</th></tr></thead><tbody id="lay"></tbody></table></div>
+    <p class="legenda">Datas, competência e valor podem estar formatados como data e número no Excel: o robô converte sozinho.</p>
+  </details>
+</section>
+
+<!-- ============================== 3 ============================== -->
+<section>
+  <h2><span class="n">3</span>Emitir as PDs</h2>
+  <p class="quando">Sempre que tiver PD Orçamentária para emitir. Uma ou várias de uma vez.</p>
+  <div class="fluxo">
+    <div>1. Abre a planilha</div><div>2. Preenche a PD</div><div class="voce">3. Você: confere</div><div>4. Contabiliza</div><div>5. Anota o nº da PD</div>
+  </div>
+  <div class="passo"><div class="b">a</div><div class="c"><p>Entre no <b>SIAFE-Rio2</b> normalmente (com o código MFA) e clique em <b>▶ Robô PD</b> na barra de favoritos. O painel fica à esquerda e o SIAFE à direita.</p></div></div>
+  <div class="passo"><div class="b">b</div><div class="c"><p>Aba <b>Planilha</b>: <b>Abrir arquivo do Excel</b> (ou cole as linhas e clique em <b>Conferir planilha</b>). Linhas com problema ficam marcadas e não rodam.</p></div></div>
+  <div class="passo"><div class="b">c</div><div class="c"><p>Aba <b>Execução</b>: <b>Iniciar</b>. O robô preenche a PD e <b>para antes de contabilizar</b> para você conferir: clique em <b>Continuar</b> ou <b>Pular linha</b>. Quando confiar, desmarque essa opção e ele segue sozinho.</p></div></div>
+  <div class="passo"><div class="b">d</div><div class="c"><p>Aba <b>Histórico</b>: <b>Copiar resultado</b> e cole no Excel (linha, NL, competência, valor, situação e número da PD).</p></div></div>
+  <div class="dica">Enquanto o robô roda, não mexa no SIAFE dessa aba: para consultas, abra outra aba. Se a aba fechar no meio, clique no botão de novo: ele lembra onde parou. Se cair depois do Contabilizar, a linha fica como <b>Conferir</b> para você olhar no SIAFE e não sair PD em dobro.</div>
+</section>
+
+<section>
+  <h2>O que mudou em relação ao script antigo (Puppeteer)</h2>
+  <ul class="lista">
+    <li>Não precisa de Node, Puppeteer nem terminal: é um botão de favorito.</li>
+    <li><b>Sem CPF e senha dentro do código.</b> O login é o seu, normal, com MFA.</li>
+    <li>Abre o .xlsx direto (ou .csv, ou linhas coladas), com ou sem cabeçalho.</li>
+    <li>Confere antes: datas que não existem, competência, valor, colunas faltando, vencimento antes da programação e NL repetida com o mesmo valor.</li>
+    <li>Pausar, continuar, pular linha, parar e refazer só as linhas com erro.</li>
+    <li>O erro diz em que etapa parou (ex.: "Item: operação patrimonial") e o número de cada PD emitida fica anotado.</li>
+    <li>Modo lento para dias em que o SIAFE está instável.</li>
+  </ul>
+</section>
+
+</div>
+
+<footer><div>Feito por <b>Matheus André dos Santos Mendonça</b><br>ID 51612119</div></footer>
+
+<script>window.__roboPDSoLeitura = true;</script>
+<script src="pd.js"></script>
+<script>
+{
+  const $ = (id) => document.getElementById(id);
+  const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  /* Monta o botão (favorito) a partir do arquivo pd.js deste site */
+  let codigo = null;
+  const bm = $('bm');
+  bm.style.opacity = '.5';
+  bm.addEventListener('click', (e) => { e.preventDefault(); $('cpMsg').textContent = 'Não clique aqui: arraste este botão para a barra de favoritos.'; });
+  fetch(bm.dataset.src, { cache: 'no-cache' }).then((r) => r.text()).then((c) => {
+    c = c.replace(/\/\*[\s\S]*?\*\//g, '').split('\n').map((l) => l.trim()).filter(Boolean).join('\n');
+    codigo = 'javascript:' + encodeURIComponent(c);
+    bm.href = codigo;
+    bm.style.opacity = '';
+  }).catch(() => { $('cpMsg').textContent = 'Não consegui montar o botão. Recarregue a página.'; });
+  $('bCopiar').onclick = async () => {
+    if (!codigo) return;
+    try { await navigator.clipboard.writeText(codigo); $('cpMsg').textContent = 'Copiado. Cole no campo URL do favorito.'; }
+    catch (e) { $('cpMsg').textContent = 'O navegador bloqueou a cópia: use o arrastar.'; }
+  };
+
+  /* Conferência da planilha (usa o mesmo leitor do robô) */
+  const R = window.RoboPD;
+  const EX = ['Data prog.;Vencimento;UG liq.;NL;UG pag.;Dom. origem;Dom. destino;Competência;;Valor;Op. patrimonial;Regularização',
+    '01/12/2026;15/12/2026;220100;2026NL01234;220100;104;001;11/2026;;1.234,56;Pagamento de despesa;',
+    '01/12/2026;15/12/2026;220100;2026NL01235;220100;104;001;11/2026;;2.000,00;Pagamento de despesa;Sim',
+    '01/12/2026;31/11/2026;220100;2026NL01236;220100;104;001;13/2026;;abc;Pagamento de despesa;'].join('\n');
+  const LAYEX = ['01/12/2026', '15/12/2026', '220100', '2026NL01234', '220100', '104', '001', '11/2026', '(vazia)', '1.234,56', 'Pagamento de despesa', 'Sim ou vazio'];
+  const brl = (v) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  function conferir() {
+    const t = $('txt').value;
+    try { localStorage.setItem('roboPD.pagina', t); } catch (e) {}
+    const L = R.lerPlanilha(t);
+    if (!L.length) { $('res').innerHTML = t.trim() ? '<p class="er">Nenhuma linha reconhecida. A coluna A precisa ser a data de programação.</p>' : ''; return; }
+    const ok = L.filter((l) => l.status !== 'invalida');
+    const tot = ok.reduce((a, l) => a + R.valorNumero(l.c.valor), 0);
+    const av = L.filter((l) => l.avisos.length).length;
+    $('res').innerHTML = `<div class="kpis"><div><b>${ok.length} de ${L.length}</b>linhas prontas</div><div><b>${L.length - ok.length}</b>com erro</div><div><b>${av}</b>com aviso</div><div><b>${brl(tot)}</b>total das prontas</div></div>
+      <div class="scroll"><table><thead><tr><th>Linha</th><th>Programação</th><th>NL</th><th>Comp.</th><th>Valor</th><th>Op. patrimonial</th><th>Situação</th></tr></thead><tbody>
+      ${L.map((l) => `<tr><td>${l.n}</td><td>${esc(l.c.dataProg)}</td><td>${esc(l.c.nl)}${l.c.regularizacao ? ' <span class="legenda">(regularização)</span>' : ''}</td><td>${esc(l.c.competencia)}</td><td class="num">${esc(l.c.valor)}</td><td>${esc(l.c.opPatrimonial)}</td>
+        <td><span class="st ${l.status === 'invalida' ? 'er' : 'ok'}">${l.status === 'invalida' ? 'Com erro' : 'Pronta'}</span>${l.erros.length ? `<div class="er">${esc(l.erros.join('; '))}</div>` : ''}${l.avisos.length ? `<div class="an">${esc(l.avisos.join('; '))}</div>` : ''}</td></tr>`).join('')}
+      </tbody></table></div>`;
+  }
+  if (R) {
+    $('lay').innerHTML = R.COLUNAS.map((c, i) => `<tr><td>${c.col}</td><td>${esc(c.nome)}</td><td>${esc(LAYEX[i])}</td></tr>`).join('');
+    $('bConf').onclick = conferir;
+    $('bEx').onclick = () => { $('txt').value = EX; $('arqMsg').textContent = ''; conferir(); };
+    $('bLimpa').onclick = () => { $('txt').value = ''; $('arqMsg').textContent = ''; conferir(); };
+    $('arq').onchange = async () => {
+      const f = $('arq').files[0];
+      if (!f) return;
+      $('arqMsg').textContent = 'Lendo ' + f.name + '…';
+      try { $('txt').value = await R.lerArquivo(f); $('arqMsg').textContent = f.name; conferir(); }
+      catch (e) { $('arqMsg').textContent = 'Não consegui ler: ' + e.message; }
+      finally { $('arq').value = ''; }
+    };
+    let salvo = null;
+    try { salvo = localStorage.getItem('roboPD.pagina'); } catch (e) {}
+    $('txt').value = salvo || EX;
+    conferir();
+  } else {
+    $('res').innerHTML = '<p class="er">Não consegui carregar o pd.js. Recarregue a página.</p>';
+  }
+}
+</script>
+</body>
+</html>

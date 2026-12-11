@@ -35,7 +35,8 @@ Datas e valores formatados como data/número no Excel são convertidos sozinhos.
 2. Aba **Emitir**: **📂 Abrir planilha do Excel** (ou aba **Planilha** para colar linhas). Linhas com erro ficam marcadas e não rodam.
 3. Escolha:
    - **▶ Preencher esta PD**: preenche só a próxima da fila e para.
-   - **▶▶ Emitir todas**: preenche, contabiliza e já abre o **+ Inserir** da próxima, até acabar a planilha.
+   - **▶▶ Emitir todas**: preenche, contabiliza, anota o número da PD, clica em **Sair** (lá embaixo) e já abre o **+ Inserir** da próxima, até acabar a planilha.
+   - Para escolher **qual PD** emitir, clique na linha dela na lista (◉ marca a escolhida). Linhas com erro ou puladas também podem ser escolhidas.
 4. Em **Opções** você decide quando ele para antes de contabilizar: **só a primeira PD** (padrão), **todas** ou **nenhuma**. Na pausa: **✔ Contabilizar e seguir** ou **⏭ Pular esta PD**.
 5. A qualquer momento: **⏸ Pausar**, **⏭ Pular esta PD** (vai para a próxima com os dados da planilha) ou **■ Parar**. O cartão da PD mostra cada etapa (✓ feita, ● agora).
 6. Aba **Histórico**: **Copiar resultado** e cole no Excel.

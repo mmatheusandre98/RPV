@@ -1,4 +1,4 @@
-<!DOCTYPE html><html><body><div role="menubar"><span role="menuitem" onclick="setTimeout(()=>m1.style.display='block',400)">Execução</span> <span role="menuitem">Contabilidade</span></div>
+<!DOCTYPE html><html><body><div id="topo">Página Inicial | Ajuda | <a href="#" onclick="location.href='/Siafe/faces/login.jsp';return false">Sair</a></div><div role="menubar"><span role="menuitem" onclick="setTimeout(()=>m1.style.display='block',400)">Execução</span> <span role="menuitem">Contabilidade</span></div>
 <ul id="m1" style="display:none"><li><a href="#" onclick="setTimeout(()=>m2.style.display='block',400);return false">Execução Financeira</a></li><li><a href="#">Execução Orçamentária</a></li></ul>
 <ul id="m2" style="display:none"><li><a href="#" onclick="setTimeout(()=>location.href='/Siafe/faces/lista.jsp',600);return false">PD Orçamentária</a></li><li><a href="#">PD Extraorçamentária</a></li></ul>
 <h1>PD Orçamentária</h1>
@@ -19,7 +19,8 @@
 <a id="tplSip:slcProcesso::disAcr">Processo</a><button id="tplSip:painelProcesso:btnCopiarProcesso">Copiar</button>
 <span id="tplSip:btnContabilizar"><a class="x12k" onclick="conf.style.display='block'">Contabilizar</a></span>
 <div id="conf" style="display:none"><button id="tplSip:popContabilizarconfirmButton" onclick="salvarPD()">OK</button></div>
-<div id="fim" style="display:none">PD <span id="num"></span> contabilizada <input type="text" id="tplSip:iTxtCad::content"></div>
+<div id="fim" style="display:none"><h2>Visualizar PD Orçamentária</h2>Status do documento Contabilizado · Número <span id="num"></span>
+<table><tr><td><a class="x12k">Contabilizar</a></td><td><a>Anular</a></td><td><a>Imprimir</a></td><td><a>Bloquear</a></td><td><a href="#" onclick="setTimeout(()=>location.href='/Siafe/faces/lista.jsp',500);return false"><img alt=""> Sair</a></td></tr></table></div>
 <script>
 // Simula o ADF: depois de cada alteração o "servidor" fica ocupado 1,2 s.
 // Se o robô mexer em outro campo enquanto está ocupado, conta como atropelo.
@@ -38,6 +39,6 @@ document.getElementsByName('tplSip:lovDomicilioBancarioOrigem:itxLovDec')[0].add
 function v(id){return document.getElementById(id).value}
 function salvarPD(){const l=JSON.parse(localStorage.mockPDs||'[]');const n='2026PD'+String(100+l.length).padStart(5,'0');
 l.push({n,dp:v('tplSip:itxDataProgramacao::content'),dv:v('tplSip:itxDataVencimento::content'),ug:v('tplSip:lovUgLiquidante:itxLovDec::content'),nl:v('tplSip:outroNome:nl::content'),comp:v('tplSip:itxCompetencia::content'),ugp:v('tplSip:lovUgPagadora:itxLovDec::content'),orig:document.getElementsByName('tplSip:lovDomicilioBancarioOrigem:itxLovDec')[0].value,dest:document.getElementById('tplSip:cbxDomicilioBancarioDestino::content').selectedOptions[0].text,op:document.getElementById('opx').selectedOptions[0].text,valor:v('vlx'),reg:document.querySelector('.xq8').checked,tipo:document.getElementById('tplSip:cbxTipoRegularizacao::content').value});
-localStorage.mockPDs=JSON.stringify(l);conf.style.display='none';fim.style.display='block';num.textContent=n;}
-const cad=document.getElementById('tplSip:iTxtCad::content');cad.addEventListener('keydown',e=>{if(e.keyCode===13)setTimeout(()=>location.href='/Siafe/faces/lista.jsp',500)});
+localStorage.mockPDs=JSON.stringify(l);conf.style.display='none';fim.style.display='block';num.textContent=n;['tplSip:itxDataProgramacao::content','tplSip:itxDataVencimento::content'].forEach(id=>{const i=document.getElementById(id),sp=document.createElement('span');sp.id=id;sp.textContent=i.value;i.replaceWith(sp)});document.querySelectorAll('[role=menubar],#m1,#m2').forEach(m=>m.addEventListener('click',e=>{e.stopPropagation();e.preventDefault()},true));}
+
 </script></body></html>

@@ -78,6 +78,10 @@ const quadroUrl = (pg) => pg.evaluate(() => document.querySelector('#roboPD-fund
     console.log('Caminho no quadro:', visitas.join(' → '));
     console.log(fim.linhas.map((l) => `linha ${l.n}: ${l.status} ${l.pd || ''} ${l.msg}`).join('\n'));
     await pg.screenshot({ path: path.join(__dirname, 'tela-robo.png') });
+    // 7) escolher na lista qual PD emitir: clica na linha pulada
+    await pg.click('#roboPD tr[data-n="2"]');
+    await pg.waitForTimeout(300);
+    console.log('Depois de clicar na linha 2:', (await pg.textContent('#roboPD .card h4 >> text=Próxima')).trim());
     console.log('Campos alterados com o SIAFE ainda ocupado (deve ser 0):', await pg.evaluate(() => document.querySelector('#roboPD-fundo iframe').contentWindow.localStorage.mockAtropelos || '0'));
     console.log('PDs gravadas no SIAFE simulado:', await pg.evaluate(() => localStorage.mockPDs));
   } catch (e) {

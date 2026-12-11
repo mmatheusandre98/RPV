@@ -5,11 +5,14 @@
 <label for="tplSip:outroNome:nl::content">* Nota de Liquidação</label><input id="tplSip:outroNome:nl::content"><input id="tplSip:itxCompetencia::content">
 <input id="tplSip:lovUgPagadora:itxLovDec::content" disabled><a id="tplSip:lovUgPagadora:cmdLov">lov</a>
 <input name="tplSip:lovDomicilioBancarioOrigem:itxLovDec" disabled><select id="tplSip:cbxDomicilioBancarioDestino::content" disabled><option></option><option>001 - Banco do Brasil</option><option>104 - CEF</option></select>
-<a id="tplSip:sdiItens::disAcr" onclick="itens.style.display='block'">Itens</a>
-<div id="itens" style="display:none"><table><tr class="xzy"><td>item</td></tr></table>
-<span id="tplSip:pidd1:tabItens:btnEdit"><a class="x12k" onclick="jan.style.display='block'">Editar</a></span>
-<div id="jan" style="display:none"><select id="tplSip:pidd1:tabItens:pnlClassificacaoItem_chc_115::content"><option></option><option>Pagamento de despesa</option><option>Outra</option></select>
-<input id="tplSip:pidd1:tabItens:itxValorItem::content"><button id="tplSip:pidd1:tabItens:pnlItemWindow::yes" onclick="jan.style.display='none'">OK</button></div></div>
+<a href="#" onclick="itens.style.display='block';return false">Itens</a>
+<div id="itens" style="display:none"><table id="tplSip:pidd1:tabItens"><tr _afrrk="0" onclick="this.style.background='#ccd'"><td>Aposentadorias do RPPS</td></tr></table>
+<a href="#" onclick="jan.style.display='block';return false">Alterar</a>
+<div id="jan" style="display:none" role="dialog"><table>
+<tr><td><label for="opx">* Operação Patrimonial</label></td><td><select id="opx" onchange="setTimeout(()=>{saldo.value='305,88'},800)"><option></option><option>1100 - Outra</option><option>1124 - Pagamento da despesa empenhada e liquidada no Exercício Atual</option></select></td></tr>
+<tr><td><label for="saldo">Saldo Disponível</label></td><td><input id="saldo" disabled></td></tr>
+<tr><td><label for="vlx">* Valor</label></td><td><input id="vlx"></td></tr></table>
+<button onclick="jan.style.display='none'">Confirmar</button><button>Cancelar</button></div></div>
 <a id="tplSip:slcProcesso::disAcr">Processo</a><button id="tplSip:painelProcesso:btnCopiarProcesso">Copiar</button>
 <span id="tplSip:btnContabilizar"><a class="x12k" onclick="conf.style.display='block'">Contabilizar</a></span>
 <div id="conf" style="display:none"><button id="tplSip:popContabilizarconfirmButton" onclick="salvarPD()">OK</button></div>
@@ -27,7 +30,7 @@ document.getElementById('tplSip:outroNome:nl::content').addEventListener('change
  document.getElementsByName('tplSip:lovDomicilioBancarioOrigem:itxLovDec')[0].value='999 - BCO AUTENTIC S/A';},1500)});
 function v(id){return document.getElementById(id).value}
 function salvarPD(){const l=JSON.parse(localStorage.mockPDs||'[]');const n='2026PD'+String(100+l.length).padStart(5,'0');
-l.push({n,dp:v('tplSip:itxDataProgramacao::content'),dv:v('tplSip:itxDataVencimento::content'),ug:v('tplSip:lovUgLiquidante:itxLovDec::content'),nl:v('tplSip:outroNome:nl::content'),comp:v('tplSip:itxCompetencia::content'),ugp:v('tplSip:lovUgPagadora:itxLovDec::content'),orig:document.getElementsByName('tplSip:lovDomicilioBancarioOrigem:itxLovDec')[0].value,dest:document.getElementById('tplSip:cbxDomicilioBancarioDestino::content').selectedOptions[0].text,op:document.getElementById('tplSip:pidd1:tabItens:pnlClassificacaoItem_chc_115::content').selectedOptions[0].text,valor:v('tplSip:pidd1:tabItens:itxValorItem::content'),reg:document.querySelector('.xq8').checked,tipo:document.getElementById('tplSip:cbxTipoRegularizacao::content').value});
+l.push({n,dp:v('tplSip:itxDataProgramacao::content'),dv:v('tplSip:itxDataVencimento::content'),ug:v('tplSip:lovUgLiquidante:itxLovDec::content'),nl:v('tplSip:outroNome:nl::content'),comp:v('tplSip:itxCompetencia::content'),ugp:v('tplSip:lovUgPagadora:itxLovDec::content'),orig:document.getElementsByName('tplSip:lovDomicilioBancarioOrigem:itxLovDec')[0].value,dest:document.getElementById('tplSip:cbxDomicilioBancarioDestino::content').selectedOptions[0].text,op:document.getElementById('opx').selectedOptions[0].text,valor:v('vlx'),reg:document.querySelector('.xq8').checked,tipo:document.getElementById('tplSip:cbxTipoRegularizacao::content').value});
 localStorage.mockPDs=JSON.stringify(l);conf.style.display='none';fim.style.display='block';num.textContent=n;}
 const cad=document.getElementById('tplSip:iTxtCad::content');cad.addEventListener('keydown',e=>{if(e.keyCode===13)setTimeout(()=>location.href='/Siafe/faces/lista.jsp',500)});
 </script></body></html>

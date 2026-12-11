@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Robô PD Orçamentária – SIAFE-Rio2</title>
+<title>RPV – PD Orçamentária no SIAFE-Rio2</title>
 <meta name="claude:search" content="Página de instalação e conferência de um robô que emite PDs Orçamentárias em lote no SIAFE-Rio2. A pessoa abre a planilha do Excel ou cola as linhas, vê quais estão prontas ou com erro e arrasta um botão de favorito (bookmarklet) que abre o robô ao lado do SIAFE. Visual azul institucional com cartões e passos numerados.">
 <style>
   :root{--azul:#0b5cad;--azul-esc:#08427d;--azul-cl:#e8f1fb;--txt:#1d2733;--cinza:#5f6b7a;--borda:#d9e3ef;--ok:#107c10;--okf:#e3f4e3;--er:#a4262c;--erf:#fde7e9;--an:#8a6d00;--anf:#fff6e0}
@@ -72,8 +72,8 @@
 <body>
 
 <div class="topo"><div class="in">
-  <h1>Robô PD Orçamentária</h1>
-  <p>Emite as PDs Orçamentárias no SIAFE-Rio2 a partir da planilha do Excel, uma por uma, e anota o número de cada PD. Não instala nenhum programa: é um botão na barra de favoritos.</p>
+  <h1>RPV</h1>
+  <p>Robô de PD Orçamentária: emite as PDs Orçamentárias no SIAFE-Rio2 a partir da planilha do Excel, uma por uma, e anota o número de cada PD. Não instala nenhum programa: é um botão na barra de favoritos.</p>
 </div></div>
 
 <div class="wrap">
@@ -97,15 +97,15 @@
   <div class="passo"><div class="b">b</div><div class="c">
     <p><b>Clique, segure e arraste</b> o botão abaixo até a barra de favoritos, e solte. <u>Não clique</u> nele aqui nesta página.</p>
     <div class="botoes">
-      <a class="bm" id="bm" href="#" data-src="pd.js" title="Arraste para a barra de favoritos">▶ Robô PD</a>
+      <a class="bm" id="bm" href="#" data-src="pd.js" title="Arraste para a barra de favoritos">▶ RPV</a>
       <button class="bt" id="bCopiar" type="button">Copiar o botão</button>
       <span id="cpMsg" class="legenda" role="status"></span>
     </div>
     <p class="legenda">Se não der para arrastar: clique em <b>Copiar o botão</b>, crie um favorito qualquer, clique nele com o botão direito → <b>Editar</b> e cole no campo <b>URL</b>.</p>
     <div class="navegador">
       <div class="barra"><span>←&nbsp; →&nbsp; ⟳</span><span class="url">siafe2.fazenda.rj.gov.br/Siafe/faces/…</span></div>
-      <div class="fav"><span>★ Favoritos</span><span class="novo">▶ Robô PD</span></div>
-      <div class="tela"><div class="esq"><b>Robô PD Orçamentária</b><div>Linha 1 · OK</div><div>Linha 2 · Em andamento</div><div>Linha 3 · Na fila</div></div><div class="dir">(SIAFE-Rio2)</div></div>
+      <div class="fav"><span>★ Favoritos</span><span class="novo">▶ RPV</span></div>
+      <div class="tela"><div class="esq"><b>RPV</b><div>Linha 1 · OK</div><div>Linha 2 · Em andamento</div><div>Linha 3 · Na fila</div></div><div class="dir">(SIAFE-Rio2)</div></div>
     </div>
     <p class="legenda">Quando sair uma versão nova, é só arrastar de novo e substituir o antigo.</p>
   </div></div>
@@ -139,7 +139,7 @@
   <div class="fluxo">
     <div>1. Abre a planilha</div><div>2. Preenche a PD</div><div class="voce">3. Você: confere</div><div>4. Contabiliza</div><div>5. Anota o nº da PD</div>
   </div>
-  <div class="passo"><div class="b">a</div><div class="c"><p>Entre no <b>SIAFE-Rio2</b> normalmente (com o código MFA) e clique em <b>▶ Robô PD</b> na barra de favoritos. O painel fica à esquerda e o SIAFE à direita.</p></div></div>
+  <div class="passo"><div class="b">a</div><div class="c"><p>Entre no <b>SIAFE-Rio2</b> normalmente (com o código MFA) e clique em <b>▶ RPV</b> na barra de favoritos. O painel fica à esquerda e o SIAFE à direita.</p></div></div>
   <div class="passo"><div class="b">b</div><div class="c"><p>Aba <b>Planilha</b>: <b>Abrir arquivo do Excel</b> (ou cole as linhas e clique em <b>Conferir planilha</b>). Linhas com problema ficam marcadas e não rodam.</p></div></div>
   <div class="passo"><div class="b">c</div><div class="c"><p>Aba <b>Execução</b>: <b>Iniciar</b>. O robô preenche a PD e <b>para antes de contabilizar</b> para você conferir: clique em <b>Continuar</b> ou <b>Pular linha</b>. Quando confiar, desmarque essa opção e ele segue sozinho.</p></div></div>
   <div class="passo"><div class="b">d</div><div class="c"><p>Aba <b>Histórico</b>: <b>Copiar resultado</b> e cole no Excel (linha, NL, competência, valor, situação e número da PD).</p></div></div>
@@ -154,6 +154,7 @@
     <li>Abre o .xlsx direto (ou .csv, ou linhas coladas), com ou sem cabeçalho.</li>
     <li>Confere antes: datas que não existem, competência, valor, colunas faltando, vencimento antes da programação e NL repetida com o mesmo valor.</li>
     <li>Pausar, continuar, pular linha, parar e refazer só as linhas com erro.</li>
+    <li>No item, escolhe sempre a operação 1124 e copia o saldo disponível para o Valor.</li>
     <li>O erro diz em que etapa parou (ex.: "Item: operação patrimonial") e o número de cada PD emitida fica anotado.</li>
     <li>Modo lento para dias em que o SIAFE está instável.</li>
   </ul>
@@ -193,7 +194,7 @@
     '01/12/2026;15/12/2026;220100;2026NL01234;220100;104;001;11/2026;;1.234,56;Pagamento de despesa;',
     '01/12/2026;15/12/2026;220100;2026NL01235;220100;104;001;11/2026;;2.000,00;Pagamento de despesa;Sim',
     '01/12/2026;31/11/2026;220100;2026NL01236;220100;104;001;13/2026;;abc;Pagamento de despesa;'].join('\n');
-  const LAYEX = ['01/12/2026', '15/12/2026', '220100', '2026NL01234', '220100', '(vazia)', '001', '11/2026', '(vazia)', '1.234,56', 'Pagamento de despesa', 'Sim = OB já encaminhada ao banco'];
+  const LAYEX = ['01/12/2026', '15/12/2026', '220100', '2026NL01234', '220100', '(vazia)', '001', '11/2026', '(vazia)', '305,88 (opcional)', '(vazia)', 'Sim = OB já encaminhada ao banco'];
   const brl = (v) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
   function conferir() {
     const t = $('txt').value;

@@ -1,4 +1,4 @@
-/* Robô PD Orçamentária · SIAFE-Rio2 (favorito/bookmarklet) v1.3
+/* RPV · Robô de PD Orçamentária no SIAFE-Rio2 (favorito/bookmarklet) v1.4
  * Clique no favorito com o SIAFE aberto e logado. O SIAFE passa a rodar
  * dentro de um quadro nesta mesma aba e o robô controla esse quadro.
  * Sem senha no código. */
@@ -14,7 +14,7 @@
    * CONFIGURAÇÃO
    * ================================================================ */
   const CHAVE = 'roboPD.v1';
-  const VERSAO = '1.3';
+  const VERSAO = '1.4';
   const URL_EXECUCAO = '/Siafe/faces/execucao/financeira/execucaoFinanceiraMain.jsp';
   let QUADRO = null; // iframe com o SIAFE
   const W = () => (QUADRO ? QUADRO.contentWindow : window);
@@ -36,6 +36,7 @@
   // Regras fixas da COOEF
   const TIPO_REGULARIZACAO = 'OB ja encaminhada ao banco';
   const DOMICILIO_ORIGEM = 'BCO AUTENTIC';
+  const OPERACAO_PATRIMONIAL = 'Pagamento da despesa empenhada e liquidada no Exercicio Atual';
   const SEL = {
     dataProg: '[id="tplSip:itxDataProgramacao::content"]',
     dataVenc: '[id="tplSip:itxDataVencimento::content"]',
@@ -50,6 +51,7 @@
     domOrigem: 'input[name="tplSip:lovDomicilioBancarioOrigem:itxLovDec"]',
     domDestino: '[id="tplSip:cbxDomicilioBancarioDestino::content"]',
     abaItens: '[id="tplSip:sdiItens::disAcr"]',
+    saldoItem: '[id="tplSip:pidd1:tabItens:itxSaldoDisponivel::content"]',
     linhaItem: 'tr.xzy',
     editarItem: '[id="tplSip:pidd1:tabItens:btnEdit"] > a.x12k',
     operacaoPatrimonial: '[id="tplSip:pidd1:tabItens:pnlClassificacaoItem_chc_115::content"]',
@@ -73,6 +75,19 @@
   NOME_CAMPO[SEL.domOrigem] = 'Domicílio Bancário de Origem';
   NOME_CAMPO[SEL.domDestino] = 'Domicílio Bancário de Destino';
   NOME_CAMPO[SEL.competencia] = 'Competência';
+  NOME_CAMPO[SEL.operacaoPatrimonial] = 'Operação Patrimonial';
+  NOME_CAMPO[SEL.saldoItem] = 'Saldo Disponível';
+  NOME_CAMPO[SEL.valorItem] = 'Valor';
+
+  // Texto do botão/aba na tela: se o id mudar, o robô clica pelo texto
+  const TEXTO_BOTAO = {};
+  TEXTO_BOTAO[SEL.abaItens] = ['Itens'];
+  TEXTO_BOTAO[SEL.editarItem] = ['Alterar'];
+  TEXTO_BOTAO[SEL.okItem] = ['Confirmar'];
+  TEXTO_BOTAO[SEL.abaProcesso] = ['Processo'];
+  TEXTO_BOTAO[SEL.copiarProcesso] = ['Copiar processo', 'Copiar Processo', 'Copiar'];
+  TEXTO_BOTAO[SEL.contabilizar] = ['Contabilizar'];
+  TEXTO_BOTAO[SEL.confirmarContabilizar] = ['Sim', 'OK', 'Confirmar'];
 
   /* ================================================================
    * PLANILHA: mesmo layout do script antigo (colunas A a L)
@@ -87,8 +102,8 @@
     { k: 'domDestino', nome: 'Domicílio destino', col: 'G' },
     { k: 'competencia', nome: 'Competência', col: 'H' },
     { k: 'colI', nome: '(não usada)', col: 'I' },
-    { k: 'valor', nome: 'Valor', col: 'J' },
-    { k: 'opPatrimonial', nome: 'Operação patrimonial', col: 'K' },
+    { k: 'valor', nome: 'Valor (só para conferir: o robô usa o saldo disponível)', col: 'J' },
+    { k: 'opPatrimonial', nome: '(não usada: sempre 1124 - Pagamento da despesa empenhada e liquidada no Exercício Atual)', col: 'K' },
     { k: 'regularizacao', nome: 'OB de regularização', col: 'L' },
   ];
 
@@ -107,7 +122,7 @@
       c.regularizacao = /^(s|sim)$/i.test(c.regularizacao) ? 'Sim' : '';
       const erros = [];
       const avisos = [];
-      if (s.length < 11) erros.push('faltam colunas (' + s.length + ' de 11)');
+      if (s.length < 8) erros.push('faltam colunas (' + s.length + '; precisa pelo menos de A a H)');
       if (!/^\d{2}\/\d{2}\/\d{4}$/.test(c.dataProg)) erros.push('data de programação inválida');
       if (!/^\d{2}\/\d{2}\/\d{4}$/.test(c.dataVenc)) erros.push('data de vencimento inválida');
       if (!c.ugLiq) erros.push('UG liquidante vazia');
@@ -116,8 +131,7 @@
       if (!c.domDestino) erros.push('domicílio de destino vazio');
       const mc = /^(?:\d{2}\/)?(\d{2})\/\d{4}$/.exec(c.competencia);
       if (!mc || +mc[1] < 1 || +mc[1] > 12) erros.push('competência inválida');
-      if (!/^\d{1,3}(\.?\d{3})*(,\d{1,2})?$/.test(c.valor) || valorNumero(c.valor) <= 0) erros.push('valor inválido');
-      if (!c.opPatrimonial) erros.push('operação patrimonial vazia');
+      if (c.valor && (!/^\d{1,3}(\.?\d{3})*(,\d{1,2})?$/.test(c.valor) || valorNumero(c.valor) <= 0)) erros.push('valor inválido');
       if (c.dataProg && !paraData(c.dataProg)) erros.push('data de programação não existe');
       if (c.dataVenc && !paraData(c.dataVenc)) erros.push('data de vencimento não existe');
       const dp = paraData(c.dataProg);
@@ -128,8 +142,8 @@
     // Possíveis duplicadas (mesma NL e mesmo valor)
     const vistos = {};
     saida.forEach((l) => {
-      const k = l.c.nl + '|' + l.c.valor;
-      if (vistos[k]) l.avisos.push('mesma NL e valor da linha ' + vistos[k]);
+      const k = l.c.nl + '|' + l.c.competencia;
+      if (vistos[k]) l.avisos.push('mesma NL e competência da linha ' + vistos[k]);
       else vistos[k] = l.n;
     });
     return saida;
@@ -324,11 +338,29 @@
     }
     return null;
   }
+  function porTexto(textos) {
+    if (!textos) return null;
+    const alvos = textos.map(semAcento);
+    const achados = [];
+    for (const el of D().querySelectorAll('a,button,[role=button],[role=tab],span,td,div')) {
+      if (el.children.length > 3) continue;
+      if (!alvos.includes(semAcento(el.textContent || ''))) continue;
+      if (!visivel(el)) continue;
+      achados.push(el.closest('a,button,[role=button],[role=tab]') || el);
+    }
+    // o último é o mais interno / o da janela aberta por cima
+    return achados.length ? achados[achados.length - 1] : null;
+  }
+  function linhaDoItem() {
+    for (const tr of D().querySelectorAll('[id*="tabItens"] tr[_afrrk], [id*="Itens"] tr[_afrrk], tr.xzy')) if (visivel(tr)) return tr;
+    return null;
+  }
   function acharCampo(seletor) {
     let el = null;
     try { el = D().querySelector(seletor); } catch (e) {}
     if (visivel(el)) return el;
-    return porRotulo(NOME_CAMPO[seletor]);
+    if (seletor === SEL.linhaItem) return linhaDoItem();
+    return porRotulo(NOME_CAMPO[seletor]) || porTexto(TEXTO_BOTAO[seletor]);
   }
   async function aguardar(seletor, ms) {
     await aguardarSiafe();
@@ -396,7 +428,9 @@
     });
   }
   async function clicar(seletor) {
-    const el = await aguardar(seletor);
+    return clicarElemento(await aguardar(seletor));
+  }
+  async function clicarElemento(el) {
     el.scrollIntoView({ block: 'center' });
     ['mouseover', 'mousedown', 'mouseup'].forEach((t) => el.dispatchEvent(new MouseEvent(t, { bubbles: true, cancelable: true, view: el.ownerDocument.defaultView })));
     el.click();
@@ -546,21 +580,38 @@
     }
     if (!ok) await pausarParaUsuario('Não consegui preencher a Competência (' + s.competencia + '). Confira a NL e a Competência na tela e clique em Continuar.');
 
-    etapa('Item: abrir');
+    etapa('Item: abrir a aba Itens');
     await clicar(SEL.abaItens);
-    await clicar(SEL.linhaItem);
-    await esperar(1000);
-    await clicar(SEL.editarItem);
-    await esperar(2500);
+    etapa('Item: selecionar o item');
+    const linha = await aguardar(SEL.linhaItem, 30000);
+    await clicarElemento(linha);
+    etapa('Item: Alterar');
+    try {
+      await clicar(SEL.editarItem);
+    } catch (e) {
+      // sem o botão Alterar: dois cliques na linha também abrem
+      linha.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true, view: linha.ownerDocument.defaultView }));
+      await aguardarSiafe();
+    }
+    await aguardar(SEL.operacaoPatrimonial, 30000);
 
-    etapa('Item: operação patrimonial');
-    await escolher(SEL.operacaoPatrimonial, s.opPatrimonial);
-    await esperar(1000);
+    etapa('Item: operação patrimonial (1124)');
+    await escolher(SEL.operacaoPatrimonial, OPERACAO_PATRIMONIAL);
 
-    etapa('Item: valor');
-    await digitar(SEL.valorItem, s.valor);
+    etapa('Item: copiar o saldo disponível para o Valor');
+    await aguardarCondicao(() => valorNumero(valorDe(SEL.saldoItem)) > 0, 20000);
+    const saldo = valorDe(SEL.saldoItem).trim();
+    if (!(valorNumero(saldo) > 0)) throw new Error('o saldo disponível do item está vazio ou zero');
+    L.valorUsado = saldo;
+    if (s.valor && valorNumero(s.valor) !== valorNumero(saldo)) {
+      L.avisoValor = 'saldo disponível R$ ' + saldo + ' diferente do valor da planilha R$ ' + s.valor;
+      log('Linha ' + L.n + ': ' + L.avisoValor + ' (usei o saldo)', 'aviso');
+    }
+    await digitar(SEL.valorItem, saldo);
+    if (valorNumero(valorDe(SEL.valorItem)) !== valorNumero(saldo)) throw new Error('o Valor do item não ficou igual ao saldo (' + saldo + ')');
+    etapa('Item: Confirmar');
     await clicar(SEL.okItem);
-    await esperar(2500);
+    await aguardarCondicao(() => !acharCampo(SEL.operacaoPatrimonial), 20000);
 
     etapa('Processo');
     await clicar(SEL.abaProcesso);
@@ -569,7 +620,7 @@
     await esperar(1500);
 
     if (E.conferir) {
-      await pausarParaUsuario('Linha ' + L.n + ' preenchida. Confira a PD na tela e clique em Continuar para contabilizar (ou Pular linha).');
+      await pausarParaUsuario('Linha ' + L.n + ' preenchida com valor R$ ' + (L.valorUsado || '?') + (L.avisoValor ? ' (ATENÇÃO: ' + L.avisoValor + ')' : '') + '. Confira a PD na tela e clique em Continuar para contabilizar (ou Pular linha).');
     }
 
     etapa('Contabilizar');
@@ -676,7 +727,7 @@
         E.etapa = '';
         L.status = 'rodando';
         L.tentativas++;
-        log('Linha ' + L.n + ': começando (NL ' + L.c.nl + ', R$ ' + L.c.valor + ')');
+        log('Linha ' + L.n + ': começando (NL ' + L.c.nl + ', competência ' + L.c.competencia + ')');
         try {
           await preencher(L);
           L.status = 'ok';
@@ -829,7 +880,7 @@
         <div class="log">${E.log.slice().reverse().map((l) => `<div class="${l.tipo}">${esc(l.h)} · ${esc(l.txt)}</div>`).join('') || '<p class="dica">Nada ainda.</p>'}</div>`;
     }
     painel.innerHTML = `
-      <header><b>Robô PD Orçamentária <small style="font-weight:400;opacity:.8">v${VERSAO}</small></b><span>${estado}${E.linhas.length ? ' · ' + pct + '%' : ''}</span><button data-a="min">${minimizado ? 'Abrir' : 'Minimizar'}</button><button data-a="fechar" title="Fechar o robô e voltar ao SIAFE normal">✖</button></header>
+      <header><b>RPV · PD Orçamentária <small style="font-weight:400;opacity:.8">v${VERSAO}</small></b><span>${estado}${E.linhas.length ? ' · ' + pct + '%' : ''}</span><button data-a="min">${minimizado ? 'Abrir' : 'Minimizar'}</button><button data-a="fechar" title="Fechar o robô e voltar ao SIAFE normal">✖</button></header>
       <nav>${[['planilha', 'Planilha'], ['execucao', 'Execução'], ['historico', 'Histórico']].map(([k, n]) => `<button data-aba="${k}" class="${aba === k ? 'on' : ''}">${n}</button>`).join('')}</nav>
       <div class="corpo">${corpo}</div>`;
   }
@@ -837,7 +888,7 @@
   function tabela(curta) {
     if (!E.linhas.length) return '';
     return `<table><thead><tr><th>Linha</th><th>NL</th><th>Comp.</th><th class="num">Valor</th><th>Situação</th></tr></thead><tbody>
-      ${E.linhas.map((l) => `<tr><td>${l.n}</td><td>${esc(l.c.nl)}${l.c.regularizacao ? ' <span class="dica">(reg.)</span>' : ''}</td><td>${esc(l.c.competencia)}</td><td class="num">${esc(l.c.valor)}</td>
+      ${E.linhas.map((l) => `<tr><td>${l.n}</td><td>${esc(l.c.nl)}${l.c.regularizacao ? ' <span class="dica">(reg.)</span>' : ''}</td><td>${esc(l.c.competencia)}</td><td class="num">${esc(l.valorUsado || l.c.valor)}</td>
         <td><span class="st ${l.status}">${ROTULO[l.status] || l.status}</span>${l.pd ? ' ' + esc(l.pd) : ''}
         ${l.msg && l.status !== 'ok' ? `<div class="msg">${esc(l.msg)}</div>` : ''}${!curta && l.avisos.length ? `<div class="av">${esc(l.avisos.join('; '))}</div>` : ''}</td></tr>`).join('')}
       </tbody></table>`;
@@ -938,7 +989,7 @@
     }
     if (a === 'copiar') {
       const cab = ['Linha', 'Data programação', 'NL', 'Competência', 'Valor', 'Situação', 'PD', 'Observação'].join('\t');
-      const txt = [cab].concat(E.linhas.map((l) => [l.n, l.c.dataProg, l.c.nl, l.c.competencia, l.c.valor, ROTULO[l.status] || l.status, l.pd, l.msg].join('\t'))).join('\n');
+      const txt = [cab].concat(E.linhas.map((l) => [l.n, l.c.dataProg, l.c.nl, l.c.competencia, l.valorUsado || l.c.valor, ROTULO[l.status] || l.status, l.pd, l.msg].join('\t'))).join('\n');
       navigator.clipboard.writeText(txt).then(() => alertaPainel('Resultado copiado. Cole no Excel.'), () => alertaPainel('Não consegui copiar.'));
       return;
     }
@@ -951,7 +1002,7 @@
 
   // Lista os campos da tela atual do SIAFE (sem senhas) para achar problemas
   function diagnostico() {
-    const linhas = ['Robô PD v' + VERSAO + ' · etapa: ' + (etapaTxt || '-'), '--- histórico ---'];
+    const linhas = ['RPV v' + VERSAO + ' · etapa: ' + (etapaTxt || '-'), '--- histórico ---'];
     E.log.slice(-25).forEach((l) => linhas.push(l.h + ' ' + l.txt));
     try {
       const d = D();
@@ -996,12 +1047,12 @@
 
   function iniciar() {
     if (!/\/Siafe\//.test(location.pathname)) {
-      alert('Abra o SIAFE-Rio2 e faça o login antes de clicar no Robô PD Orçamentária.');
+      alert('Abra o SIAFE-Rio2 e faça o login antes de clicar no RPV.');
       return;
     }
     // Coloca o SIAFE num quadro que ocupa a aba toda; o robô fica por cima
     const url = location.href;
-    document.title = 'Robô PD · SIAFE-Rio2';
+    document.title = 'RPV · SIAFE-Rio2';
     const fundo = document.createElement('div');
     fundo.id = 'roboPD-fundo';
     fundo.style.cssText = 'position:fixed;inset:0;z-index:2147483640;background:#f4f7fb;display:flex';

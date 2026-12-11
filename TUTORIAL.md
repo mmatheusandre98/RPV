@@ -45,4 +45,5 @@ Datas e valores formatados como data/número no Excel são convertidos sozinhos.
 | "Não consegui preencher a Competência" | Confira NL e competência na tela e clique em **Continuar**. |
 | Aba fechada no meio | Abra o SIAFE e clique no botão de novo: ele continua de onde parou. |
 | SIAFE lento | Marque **Modo lento**. |
+| Parou em alguma etapa | Aba **Histórico** → **Copiar diagnóstico** e cole na conversa com o Claude: vai a lista dos campos da tela (sem senha) e o histórico. |
 | Quero sair do robô | **✖** no painel (pause antes). |

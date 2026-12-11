@@ -1,4 +1,4 @@
-/* Robô PD Orçamentária · SIAFE-Rio2 (favorito/bookmarklet) v1.2
+/* Robô PD Orçamentária · SIAFE-Rio2 (favorito/bookmarklet) v1.3
  * Clique no favorito com o SIAFE aberto e logado. O SIAFE passa a rodar
  * dentro de um quadro nesta mesma aba e o robô controla esse quadro.
  * Sem senha no código. */
@@ -14,6 +14,7 @@
    * CONFIGURAÇÃO
    * ================================================================ */
   const CHAVE = 'roboPD.v1';
+  const VERSAO = '1.3';
   const URL_EXECUCAO = '/Siafe/faces/execucao/financeira/execucaoFinanceiraMain.jsp';
   let QUADRO = null; // iframe com o SIAFE
   const W = () => (QUADRO ? QUADRO.contentWindow : window);
@@ -61,6 +62,17 @@
     buscaCadastro: '[id="tplSip:iTxtCad::content"]',
     botaoNovo: 'a.x12k',
   };
+
+  // Nome do campo como aparece na tela: se o id mudar, o robô acha o campo pelo nome
+  const NOME_CAMPO = {};
+  NOME_CAMPO[SEL.dataProg] = 'Data de Programação';
+  NOME_CAMPO[SEL.dataVenc] = 'Data de Vencimento';
+  NOME_CAMPO[SEL.ugLiq] = 'UG Liquidante';
+  NOME_CAMPO[SEL.nl] = 'Nota de Liquidação';
+  NOME_CAMPO[SEL.ugPag] = 'UG Pagadora';
+  NOME_CAMPO[SEL.domOrigem] = 'Domicílio Bancário de Origem';
+  NOME_CAMPO[SEL.domDestino] = 'Domicílio Bancário de Destino';
+  NOME_CAMPO[SEL.competencia] = 'Competência';
 
   /* ================================================================
    * PLANILHA: mesmo layout do script antigo (colunas A a L)
@@ -296,17 +308,48 @@
   function visivel(el) {
     return !!el && !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length);
   }
+  function porRotulo(rotulo) {
+    if (!rotulo) return null;
+    const alvo = semAcento(rotulo);
+    for (const lb of D().querySelectorAll('label')) {
+      if (semAcento(lb.textContent.replace(/\*/g, '')) !== alvo) continue;
+      const id = lb.getAttribute('for');
+      let el = id ? D().getElementById(id) : null;
+      if (!el) {
+        // ADF: o campo fica na mesma linha da tabela do rótulo
+        const linha = lb.closest('tr');
+        el = linha && linha.querySelector('input:not([type=hidden]):not([type=radio]):not([type=checkbox]),select,textarea');
+      }
+      if (el && visivel(el)) return el;
+    }
+    return null;
+  }
+  function acharCampo(seletor) {
+    let el = null;
+    try { el = D().querySelector(seletor); } catch (e) {}
+    if (visivel(el)) return el;
+    return porRotulo(NOME_CAMPO[seletor]);
+  }
   async function aguardar(seletor, ms) {
     await aguardarSiafe();
     const fim = Date.now() + (ms || 60000) * fator();
     while (Date.now() < fim) {
       if (cancelar) throw new Error('parado pelo usuário');
-      let el = null;
-      try { el = D().querySelector(seletor); } catch (e) {}
-      if (visivel(el)) return el;
+      const el = acharCampo(seletor);
+      if (el) return el;
       await new Promise((r) => setTimeout(r, 250));
     }
-    throw new Error('não encontrei na tela: ' + seletor);
+    throw new Error('não encontrei na tela o campo ' + (NOME_CAMPO[seletor] ? '"' + NOME_CAMPO[seletor] + '"' : seletor));
+  }
+  // Espera o campo ficar liberado (o SIAFE libera UG pagadora, domicílios etc. depois da NL)
+  async function aguardarLiberado(el, ms) {
+    const fim = Date.now() + (ms || 30000) * fator();
+    while (Date.now() < fim) {
+      if (cancelar) throw new Error('parado pelo usuário');
+      if (!el.disabled && !el.readOnly && el.getAttribute('aria-disabled') !== 'true') return true;
+      await new Promise((r) => setTimeout(r, 250));
+    }
+    return false;
   }
   async function aguardarCondicao(fn, ms) {
     const fim = Date.now() + ms * fator();
@@ -325,13 +368,10 @@
       const pg = w.AdfPage && w.AdfPage.PAGE;
       if (pg && typeof pg.isSynchronizedWithServer === 'function' && !pg.isSynchronizedWithServer()) return true;
     } catch (e) {}
-    // painel de bloqueio/aguarde do ADF
-    const vidro = w.document.querySelector('[id$="::glass"], .AFBlockingGlassPane, [id*="busy" i][style*="visible"]');
-    if (vidro && visivel(vidro) && getComputedStyle(vidro).display !== 'none') return true;
     return false;
   }
   async function aguardarSiafe(msMax) {
-    const fim = Date.now() + (msMax || 90000) * fator();
+    const fim = Date.now() + (msMax || 30000) * fator();
     let livres = 0;
     await new Promise((r) => setTimeout(r, 150));
     while (Date.now() < fim) {
@@ -340,7 +380,8 @@
       if (livres >= 3) return; // livre por ~600 ms seguidos
       await new Promise((r) => setTimeout(r, 200));
     }
-    throw new Error('o SIAFE não terminou de processar (mais de ' + Math.round((msMax || 90000) / 1000) + ' s)');
+    // não trava o robô: segue e deixa registrado
+    log('Aviso: o SIAFE demorou mais de ' + Math.round((msMax || 30000) / 1000) + ' s para responder; seguindo.', 'aviso');
   }
   function disparar(el, tipo) {
     el.dispatchEvent(new Event(tipo, { bubbles: true }));
@@ -372,6 +413,7 @@
   async function digitar(seletor, texto, opts) {
     opts = opts || {};
     const el = await aguardar(seletor);
+    if (!(await aguardarLiberado(el, 20000))) throw new Error('o campo "' + (NOME_CAMPO[seletor] || seletor) + '" está bloqueado');
     el.focus();
     disparar(el, 'focus');
     // Coloca o texto inteiro de uma vez e avisa o SIAFE UMA vez só.
@@ -393,6 +435,7 @@
   // Escolhe opção em lista (select nativo ou combo do SIAFE)
   async function escolher(seletor, texto) {
     const el = await aguardar(seletor);
+    if (!(await aguardarLiberado(el, 20000))) throw new Error('a lista "' + (NOME_CAMPO[seletor] || seletor) + '" está bloqueada');
     if (el.tagName === 'SELECT') {
       const alvo = semAcento(texto);
       const ops = Array.from(el.options);
@@ -409,7 +452,26 @@
     await digitar(seletor, texto, { enter: true, sair: false });
     return texto;
   }
-  const valorDe = (seletor) => (D().querySelector(seletor) || {}).value || '';
+  const valorDe = (seletor) => (acharCampo(seletor) || {}).value || '';
+  const mesmoValor = (a, b) => {
+    const da = String(a).replace(/\D/g, ''), db = String(b).replace(/\D/g, '');
+    if (da && db && da === db) return true;
+    return semAcento(a).includes(semAcento(b));
+  };
+  // Preenche só se o SIAFE ainda não trouxe o valor certo; espera o campo ser liberado
+  async function preencherSeNecessario(seletor, valor) {
+    const nome = NOME_CAMPO[seletor] || seletor;
+    const el = await aguardar(seletor);
+    const atual = el.tagName === 'SELECT' ? (el.selectedOptions[0] || {}).text || '' : el.value;
+    if (atual && mesmoValor(atual, valor)) return;
+    const liberado = await aguardarLiberado(el, 20000);
+    if (!liberado) {
+      if (atual) { log('Aviso: "' + nome + '" veio do SIAFE como "' + atual + '" e está bloqueado; mantive.', 'aviso'); return; }
+      throw new Error('o campo "' + nome + '" ficou bloqueado e vazio');
+    }
+    if (el.tagName === 'SELECT') await escolher(seletor, valor);
+    else await digitar(seletor, valor, { tab: true });
+  }
 
   /* ================================================================
    * FLUXO DE UMA PD
@@ -447,13 +509,27 @@
     }
 
     etapa('UG liquidante');
-    await digitar(SEL.ugLiq, s.ugLiq);
-    await clicar(SEL.ugLiqBtn);
-    await esperar(2500);
+    await preencherSeNecessario(SEL.ugLiq, s.ugLiq);
 
     etapa('Nota de liquidação');
     await digitar(SEL.nl, s.nl, { tab: true });
-    await esperar(2500);
+    // o SIAFE carrega a NL e só então libera/preenche UG pagadora e domicílios
+    etapa('Nota de liquidação: esperando o SIAFE carregar');
+    await aguardarCondicao(() => {
+      const u = acharCampo(SEL.ugPag);
+      return u && (!u.disabled || !!u.value);
+    }, 30000);
+    await esperar(800);
+    if (!valorDe(SEL.nl) && acharCampo(SEL.nl) && !acharCampo(SEL.nl).value) throw new Error('o SIAFE apagou a NL ' + s.nl + ' (confira se a NL existe e está liberada para PD)');
+
+    etapa('UG pagadora');
+    await preencherSeNecessario(SEL.ugPag, s.ugPag);
+
+    etapa('Domicílio de origem');
+    await preencherSeNecessario(SEL.domOrigem, DOMICILIO_ORIGEM);
+
+    etapa('Domicílio de destino');
+    await escolher(SEL.domDestino, s.domDestino);
 
     etapa('Competência');
     let ok = false;
@@ -469,19 +545,6 @@
       ok = valorDe(SEL.competencia).replace(/\D/g, '') === s.competencia.replace(/\D/g, '');
     }
     if (!ok) await pausarParaUsuario('Não consegui preencher a Competência (' + s.competencia + '). Confira a NL e a Competência na tela e clique em Continuar.');
-
-    etapa('UG pagadora');
-    await digitar(SEL.ugPag, s.ugPag);
-    await clicar(SEL.ugPagBtn);
-    await esperar(2000);
-
-    etapa('Domicílio de origem');
-    await digitar(SEL.domOrigem, DOMICILIO_ORIGEM);
-    await esperar(2000);
-
-    etapa('Domicílio de destino');
-    await escolher(SEL.domDestino, s.domDestino);
-    await esperar(1000);
 
     etapa('Item: abrir');
     await clicar(SEL.abaItens);
@@ -762,11 +825,11 @@
         ${tabela(true)}`;
     } else {
       corpo = `
-        <div class="linha"><button class="bt sec" data-a="copiar">Copiar resultado (cola no Excel)</button><button class="bt sec" data-a="limparlog">Limpar histórico</button></div>
+        <div class="linha"><button class="bt sec" data-a="copiar">Copiar resultado (cola no Excel)</button><button class="bt sec" data-a="diag">Copiar diagnóstico</button><button class="bt sec" data-a="limparlog">Limpar histórico</button></div>
         <div class="log">${E.log.slice().reverse().map((l) => `<div class="${l.tipo}">${esc(l.h)} · ${esc(l.txt)}</div>`).join('') || '<p class="dica">Nada ainda.</p>'}</div>`;
     }
     painel.innerHTML = `
-      <header><b>Robô PD Orçamentária</b><span>${estado}${E.linhas.length ? ' · ' + pct + '%' : ''}</span><button data-a="min">${minimizado ? 'Abrir' : 'Minimizar'}</button><button data-a="fechar" title="Fechar o robô e voltar ao SIAFE normal">✖</button></header>
+      <header><b>Robô PD Orçamentária <small style="font-weight:400;opacity:.8">v${VERSAO}</small></b><span>${estado}${E.linhas.length ? ' · ' + pct + '%' : ''}</span><button data-a="min">${minimizado ? 'Abrir' : 'Minimizar'}</button><button data-a="fechar" title="Fechar o robô e voltar ao SIAFE normal">✖</button></header>
       <nav>${[['planilha', 'Planilha'], ['execucao', 'Execução'], ['historico', 'Histórico']].map(([k, n]) => `<button data-aba="${k}" class="${aba === k ? 'on' : ''}">${n}</button>`).join('')}</nav>
       <div class="corpo">${corpo}</div>`;
   }
@@ -879,7 +942,34 @@
       navigator.clipboard.writeText(txt).then(() => alertaPainel('Resultado copiado. Cole no Excel.'), () => alertaPainel('Não consegui copiar.'));
       return;
     }
+    if (a === 'diag') {
+      navigator.clipboard.writeText(diagnostico()).then(() => log('Diagnóstico copiado. Cole na conversa com o Claude.'), () => log('Não consegui copiar o diagnóstico.', 'erro'));
+      return;
+    }
     if (a === 'limparlog') { E.log = []; salvar(); }
+  }
+
+  // Lista os campos da tela atual do SIAFE (sem senhas) para achar problemas
+  function diagnostico() {
+    const linhas = ['Robô PD v' + VERSAO + ' · etapa: ' + (etapaTxt || '-'), '--- histórico ---'];
+    E.log.slice(-25).forEach((l) => linhas.push(l.h + ' ' + l.txt));
+    try {
+      const d = D();
+      linhas.push('--- página: ' + d.location.pathname + ' ---');
+      d.querySelectorAll('label').forEach((lb) => {
+        const t = lb.textContent.trim();
+        if (t) linhas.push('rótulo "' + t.slice(0, 60) + '" -> ' + (lb.getAttribute('for') || '(sem for)'));
+      });
+      d.querySelectorAll('input,select,textarea,a[id],button[id]').forEach((el) => {
+        if (el.type === 'hidden' || el.type === 'password' || !visivel(el)) return;
+        const v = el.tagName === 'SELECT' ? (el.selectedOptions[0] || {}).text : el.value;
+        linhas.push(el.tagName.toLowerCase() + (el.type ? '[' + el.type + ']' : '') + ' id=' + (el.id || '-') + (el.name ? ' name=' + el.name : '') + (el.disabled ? ' BLOQUEADO' : '') + (el.readOnly ? ' SOLEITURA' : '') + (v ? ' valor="' + String(v).slice(0, 40) + '"' : '') + (el.tagName === 'A' || el.tagName === 'BUTTON' ? ' texto="' + el.textContent.trim().slice(0, 30) + '"' : ''));
+      });
+      d.querySelectorAll('[role=dialog],.p_AFDialog').forEach((dl) => { if (visivel(dl)) linhas.push('JANELA ABERTA: ' + dl.innerText.slice(0, 200).replace(/\s+/g, ' ')); });
+    } catch (e) {
+      linhas.push('erro lendo a página: ' + e.message);
+    }
+    return linhas.join('\n');
   }
 
   function alertaPainel(t) {

@@ -20,7 +20,7 @@ Use a planilha modelo `modelo-planilha-RPV.xlsx` (botão na página do projeto).
 | D | Nota de liquidação | 2026NL01234 |
 | E | UG pagadora | 220100 |
 | F | Domicílio bancário de origem: UG 123422 = **4237**, UG 123400 = **3123** (o RPV já sabe; para outras UGs, informe aqui) | 4237 |
-| G | (não usada: o destino é sempre **BCO AUTENTIC**) | |
+| G | (não usada: o destino é sempre **BCO AUTENT**) | |
 | H | Competência | 11/2026 |
 | I | (não usada) | |
 | J | Valor (opcional, só para conferir: o RPV usa o **saldo disponível** do item) | 1.234,56 |

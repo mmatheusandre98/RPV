@@ -1,4 +1,4 @@
-/* RPV · Robô de PD Orçamentária no SIAFE-Rio2 (favorito/bookmarklet) v1.5
+/* RPV · Robô de PD Orçamentária no SIAFE-Rio2 (favorito/bookmarklet) v1.6
  * Clique no favorito com o SIAFE aberto e logado. O SIAFE passa a rodar
  * dentro de um quadro nesta mesma aba e o robô controla esse quadro.
  * Sem senha no código. */
@@ -14,7 +14,7 @@
    * CONFIGURAÇÃO
    * ================================================================ */
   const CHAVE = 'roboPD.v1';
-  const VERSAO = '1.5';
+  const VERSAO = '1.6';
   const URL_EXECUCAO = '/Siafe/faces/execucao/financeira/execucaoFinanceiraMain.jsp';
   let QUADRO = null; // iframe com o SIAFE
   const W = () => (QUADRO ? QUADRO.contentWindow : window);
@@ -35,8 +35,8 @@
   }
   // Regras fixas da COOEF
   const TIPO_REGULARIZACAO = 'OB ja encaminhada ao banco';
-  // Destino é sempre o BCO AUTENTIC. A origem depende da UG:
-  const DOMICILIO_DESTINO = 'BCO AUTENTIC';
+  // Destino é sempre o BCO AUTENT. A origem depende da UG:
+  const DOMICILIO_DESTINO = 'BCO AUTENT'; // na lista aparece "237 - 6898 - BCO AUTENT - BCO AUTENT"
   const ORIGEM_POR_UG = { '123422': '4237', '123400': '3123' };
   function domicilioOrigem(c) {
     const so = (x) => String(x || '').replace(/\D/g, '');
@@ -105,7 +105,7 @@
     { k: 'nl', nome: 'Nota de liquidação', col: 'D' },
     { k: 'ugPag', nome: 'UG pagadora', col: 'E' },
     { k: 'domOrigem', nome: 'Domicílio bancário de origem (UG 123422 = 4237, UG 123400 = 3123; outras UGs: o da planilha)', col: 'F' },
-    { k: 'domDestino', nome: '(não usada: destino é sempre BCO AUTENTIC)', col: 'G' },
+    { k: 'domDestino', nome: '(não usada: destino é sempre BCO AUTENT)', col: 'G' },
     { k: 'competencia', nome: 'Competência', col: 'H' },
     { k: 'colI', nome: '(não usada)', col: 'I' },
     { k: 'valor', nome: 'Valor (só para conferir: o robô usa o saldo disponível)', col: 'J' },
@@ -494,11 +494,18 @@
       const ops = Array.from(el.options);
       const op = ops.find((o) => semAcento(o.text) === alvo) || ops.find((o) => semAcento(o.text).replace(/^\d+\s*-\s*/, '') === alvo) || ops.find((o) => semAcento(o.text).startsWith(alvo)) || ops.find((o) => semAcento(o.text).includes(alvo));
       if (!op) throw new Error('opção "' + texto + '" não existe em ' + seletor);
+      // clica na lista, escolhe a opção e clica fora (como a pessoa faz)
+      await clicarElemento(el, true);
       el.focus();
+      el.selectedIndex = op.index;
       el.value = op.value;
+      disparar(el, 'input');
       disparar(el, 'change');
-      el.blur();
+      clicarFora(el);
       await aguardarSiafe();
+      await new Promise((r) => setTimeout(r, 400 * fator()));
+      const escolhida = (el.selectedOptions[0] || {}).text || '';
+      if (semAcento(escolhida) !== semAcento(op.text)) throw new Error('a lista não ficou com "' + op.text + '" (ficou "' + escolhida + '")');
       return op.text;
     }
     await clicar(seletor);

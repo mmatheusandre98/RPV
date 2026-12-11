@@ -1,4 +1,4 @@
-/* Robô PD Orçamentária · SIAFE-Rio2 (favorito/bookmarklet) v1.1
+/* Robô PD Orçamentária · SIAFE-Rio2 (favorito/bookmarklet) v1.2
  * Clique no favorito com o SIAFE aberto e logado. O SIAFE passa a rodar
  * dentro de um quadro nesta mesma aba e o robô controla esse quadro.
  * Sem senha no código. */
@@ -32,6 +32,9 @@
     await p;
     await new Promise((r) => setTimeout(r, 1000));
   }
+  // Regras fixas da COOEF
+  const TIPO_REGULARIZACAO = 'OB ja encaminhada ao banco';
+  const DOMICILIO_ORIGEM = 'BCO AUTENTIC';
   const SEL = {
     dataProg: '[id="tplSip:itxDataProgramacao::content"]',
     dataVenc: '[id="tplSip:itxDataVencimento::content"]',
@@ -68,7 +71,7 @@
     { k: 'ugLiq', nome: 'UG liquidante', col: 'C' },
     { k: 'nl', nome: 'Nota de liquidação', col: 'D' },
     { k: 'ugPag', nome: 'UG pagadora', col: 'E' },
-    { k: 'domOrigem', nome: 'Domicílio origem', col: 'F' },
+    { k: 'domOrigem', nome: '(não usada: origem é sempre BCO AUTENTIC)', col: 'F' },
     { k: 'domDestino', nome: 'Domicílio destino', col: 'G' },
     { k: 'competencia', nome: 'Competência', col: 'H' },
     { k: 'colI', nome: '(não usada)', col: 'I' },
@@ -98,7 +101,6 @@
       if (!c.ugLiq) erros.push('UG liquidante vazia');
       if (!c.nl) erros.push('NL vazia');
       if (!c.ugPag) erros.push('UG pagadora vazia');
-      if (!c.domOrigem) erros.push('domicílio de origem vazio');
       if (!c.domDestino) erros.push('domicílio de destino vazio');
       const mc = /^(?:\d{2}\/)?(\d{2})\/\d{4}$/.exec(c.competencia);
       if (!mc || +mc[1] < 1 || +mc[1] > 12) erros.push('competência inválida');
@@ -295,6 +297,7 @@
     return !!el && !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length);
   }
   async function aguardar(seletor, ms) {
+    await aguardarSiafe();
     const fim = Date.now() + (ms || 60000) * fator();
     while (Date.now() < fim) {
       if (cancelar) throw new Error('parado pelo usuário');
@@ -314,6 +317,31 @@
     }
     return false;
   }
+  // Espera o SIAFE terminar de processar (requisições parciais do ADF, página carregando, tela "aguarde")
+  function siafeOcupado() {
+    let w;
+    try { w = W(); if (w.document.readyState !== 'complete') return true; } catch (e) { return true; }
+    try {
+      const pg = w.AdfPage && w.AdfPage.PAGE;
+      if (pg && typeof pg.isSynchronizedWithServer === 'function' && !pg.isSynchronizedWithServer()) return true;
+    } catch (e) {}
+    // painel de bloqueio/aguarde do ADF
+    const vidro = w.document.querySelector('[id$="::glass"], .AFBlockingGlassPane, [id*="busy" i][style*="visible"]');
+    if (vidro && visivel(vidro) && getComputedStyle(vidro).display !== 'none') return true;
+    return false;
+  }
+  async function aguardarSiafe(msMax) {
+    const fim = Date.now() + (msMax || 90000) * fator();
+    let livres = 0;
+    await new Promise((r) => setTimeout(r, 150));
+    while (Date.now() < fim) {
+      if (cancelar) throw new Error('parado pelo usuário');
+      livres = siafeOcupado() ? 0 : livres + 1;
+      if (livres >= 3) return; // livre por ~600 ms seguidos
+      await new Promise((r) => setTimeout(r, 200));
+    }
+    throw new Error('o SIAFE não terminou de processar (mais de ' + Math.round((msMax || 90000) / 1000) + ' s)');
+  }
   function disparar(el, tipo) {
     el.dispatchEvent(new Event(tipo, { bubbles: true }));
   }
@@ -331,6 +359,8 @@
     el.scrollIntoView({ block: 'center' });
     ['mouseover', 'mousedown', 'mouseup'].forEach((t) => el.dispatchEvent(new MouseEvent(t, { bubbles: true, cancelable: true, view: el.ownerDocument.defaultView })));
     el.click();
+    await aguardarSiafe();
+    await new Promise((r) => setTimeout(r, 400 * fator()));
     return el;
   }
   function definirValor(el, v) {
@@ -344,14 +374,10 @@
     const el = await aguardar(seletor);
     el.focus();
     disparar(el, 'focus');
-    definirValor(el, '');
-    // digita caractere por caractere, como uma pessoa (o SIAFE usa máscaras)
-    for (const ch of String(texto)) {
-      definirValor(el, el.value + ch);
-      el.dispatchEvent(new InputEvent('input', { bubbles: true, data: ch, inputType: 'insertText' }));
-      el.dispatchEvent(new KeyboardEvent('keyup', { key: ch, bubbles: true }));
-      await new Promise((r) => setTimeout(r, 15));
-    }
+    // Coloca o texto inteiro de uma vez e avisa o SIAFE UMA vez só.
+    // (Digitar letra por letra fazia o SIAFE buscar a cada letra e travava a página.)
+    definirValor(el, String(texto));
+    el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: String(texto) }));
     disparar(el, 'change');
     if (opts.enter) tecla(el, 'Enter');
     if (opts.tab) tecla(el, 'Tab');
@@ -359,6 +385,8 @@
       el.blur();
       disparar(el, 'blur');
     }
+    await aguardarSiafe();
+    await new Promise((r) => setTimeout(r, 400 * fator())); // pausa curta entre um campo e outro
     return el;
   }
   const semAcento = (t) => String(t).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
@@ -374,6 +402,7 @@
       el.value = op.value;
       disparar(el, 'change');
       el.blur();
+      await aguardarSiafe();
       return op.text;
     }
     await clicar(seletor);
@@ -413,7 +442,7 @@
       etapa('OB de regularização');
       await clicar(SEL.obRegularizacao);
       await esperar(1000);
-      await escolher(SEL.tipoRegularizacao, 'ob ja');
+      await escolher(SEL.tipoRegularizacao, TIPO_REGULARIZACAO);
       await esperar(1500);
     }
 
@@ -447,7 +476,7 @@
     await esperar(2000);
 
     etapa('Domicílio de origem');
-    await digitar(SEL.domOrigem, s.domOrigem);
+    await digitar(SEL.domOrigem, DOMICILIO_ORIGEM);
     await esperar(2000);
 
     etapa('Domicílio de destino');

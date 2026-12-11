@@ -19,13 +19,13 @@ Primeira aba do arquivo, uma PD por linha, cabeçalho opcional:
 | C | UG liquidante | 220100 |
 | D | Nota de liquidação | 2026NL01234 |
 | E | UG pagadora | 220100 |
-| F | Domicílio bancário de origem | 104 |
+| F | (não usada: a origem é sempre BCO AUTENTIC) | |
 | G | Domicílio bancário de destino | 001 |
 | H | Competência | 11/2026 |
 | I | (não usada) | |
 | J | Valor | 1.234,56 |
 | K | Operação patrimonial | Pagamento de despesa |
-| L | OB de regularização ("ob já paga por ofício") | Sim ou vazio |
+| L | OB de regularização (sempre "OB já encaminhada ao banco") | Sim ou vazio |
 
 Datas e valores formatados como data/número no Excel são convertidos sozinhos. Para domicílio com zero à esquerda (001), use texto ou o formato `000`.
 

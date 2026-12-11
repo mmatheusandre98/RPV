@@ -1,6 +1,6 @@
 <!DOCTYPE html><html><body><h1>PD Orçamentária</h1>
 <input id="tplSip:itxDataProgramacao::content"><input id="tplSip:itxDataVencimento::content">
-<input type="checkbox" class="xq8"><select id="tplSip:cbxTipoRegularizacao::content"><option></option><option>OB já paga por ofício</option></select>
+<input type="checkbox" class="xq8"><select id="tplSip:cbxTipoRegularizacao::content"><option></option><option>OB já paga por ofício</option><option>OB já encaminhada ao banco</option></select>
 <input id="tplSip:lovUgLiquidante:itxLovDec::content"><a id="tplSip:lovUgLiquidante:cmdLov">lov</a>
 <input id="tplSip:lovNL:itxLovDec::content"><input id="tplSip:itxCompetencia::content">
 <input id="tplSip:lovUgPagadora:itxLovDec::content"><a id="tplSip:lovUgPagadora:cmdLov">lov</a>
@@ -15,6 +15,11 @@
 <div id="conf" style="display:none"><button id="tplSip:popContabilizarconfirmButton" onclick="salvarPD()">OK</button></div>
 <div id="fim" style="display:none">PD <span id="num"></span> contabilizada <input type="text" id="tplSip:iTxtCad::content"></div>
 <script>
+// Simula o ADF: depois de cada alteração o "servidor" fica ocupado 1,2 s.
+// Se o robô mexer em outro campo enquanto está ocupado, conta como atropelo.
+let ocupadoAte=0;window.atropelos=0;
+window.AdfPage={PAGE:{isSynchronizedWithServer:()=>Date.now()>ocupadoAte}};
+document.addEventListener('change',()=>{if(Date.now()<ocupadoAte)window.atropelos++;ocupadoAte=Date.now()+1200;localStorage.mockAtropelos=window.atropelos},true);
 function v(id){return document.getElementById(id).value}
 function salvarPD(){const l=JSON.parse(localStorage.mockPDs||'[]');const n='2026PD'+String(100+l.length).padStart(5,'0');
 l.push({n,dp:v('tplSip:itxDataProgramacao::content'),dv:v('tplSip:itxDataVencimento::content'),ug:v('tplSip:lovUgLiquidante:itxLovDec::content'),nl:v('tplSip:lovNL:itxLovDec::content'),comp:v('tplSip:itxCompetencia::content'),ugp:v('tplSip:lovUgPagadora:itxLovDec::content'),orig:document.getElementsByName('tplSip:lovDomicilioBancarioOrigem:itxLovDec')[0].value,dest:document.getElementById('tplSip:cbxDomicilioBancarioDestino::content').selectedOptions[0].text,op:document.getElementById('tplSip:pidd1:tabItens:pnlClassificacaoItem_chc_115::content').selectedOptions[0].text,valor:v('tplSip:pidd1:tabItens:itxValorItem::content'),reg:document.querySelector('.xq8').checked,tipo:document.getElementById('tplSip:cbxTipoRegularizacao::content').value});

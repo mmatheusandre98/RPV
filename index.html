@@ -193,7 +193,7 @@
     '01/12/2026;15/12/2026;220100;2026NL01234;220100;104;001;11/2026;;1.234,56;Pagamento de despesa;',
     '01/12/2026;15/12/2026;220100;2026NL01235;220100;104;001;11/2026;;2.000,00;Pagamento de despesa;Sim',
     '01/12/2026;31/11/2026;220100;2026NL01236;220100;104;001;13/2026;;abc;Pagamento de despesa;'].join('\n');
-  const LAYEX = ['01/12/2026', '15/12/2026', '220100', '2026NL01234', '220100', '104', '001', '11/2026', '(vazia)', '1.234,56', 'Pagamento de despesa', 'Sim ou vazio'];
+  const LAYEX = ['01/12/2026', '15/12/2026', '220100', '2026NL01234', '220100', '(vazia)', '001', '11/2026', '(vazia)', '1.234,56', 'Pagamento de despesa', 'Sim = OB já encaminhada ao banco'];
   const brl = (v) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
   function conferir() {
     const t = $('txt').value;

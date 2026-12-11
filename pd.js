@@ -103,7 +103,7 @@
     { k: 'competencia', nome: 'Competência', col: 'H' },
     { k: 'colI', nome: '(não usada)', col: 'I' },
     { k: 'valor', nome: 'Valor (só para conferir: o robô usa o saldo disponível)', col: 'J' },
-    { k: 'opPatrimonial', nome: '(não usada: sempre 1124 - Pagamento da despesa empenhada e liquidada no Exercício Atual)', col: 'K' },
+    { k: 'opPatrimonial', nome: '(não usada: sempre "Pagamento da despesa empenhada e liquidada no Exercício Atual")', col: 'K' },
     { k: 'regularizacao', nome: 'OB de regularização', col: 'L' },
   ];
 
@@ -473,7 +473,7 @@
     if (el.tagName === 'SELECT') {
       const alvo = semAcento(texto);
       const ops = Array.from(el.options);
-      const op = ops.find((o) => semAcento(o.text) === alvo) || ops.find((o) => semAcento(o.text).startsWith(alvo)) || ops.find((o) => semAcento(o.text).includes(alvo));
+      const op = ops.find((o) => semAcento(o.text) === alvo) || ops.find((o) => semAcento(o.text).replace(/^\d+\s*-\s*/, '') === alvo) || ops.find((o) => semAcento(o.text).startsWith(alvo)) || ops.find((o) => semAcento(o.text).includes(alvo));
       if (!op) throw new Error('opção "' + texto + '" não existe em ' + seletor);
       el.focus();
       el.value = op.value;
@@ -595,7 +595,7 @@
     }
     await aguardar(SEL.operacaoPatrimonial, 30000);
 
-    etapa('Item: operação patrimonial (1124)');
+    etapa('Item: operação patrimonial');
     await escolher(SEL.operacaoPatrimonial, OPERACAO_PATRIMONIAL);
 
     etapa('Item: copiar o saldo disponível para o Valor');

@@ -24,7 +24,7 @@ Primeira aba do arquivo, uma PD por linha, cabeçalho opcional:
 | H | Competência | 11/2026 |
 | I | (não usada) | |
 | J | Valor (opcional, só para conferir: o RPV usa o **saldo disponível** do item) | 1.234,56 |
-| K | (não usada: sempre 1124 - Pagamento da despesa empenhada e liquidada no Exercício Atual) | |
+| K | (não usada: sempre "Pagamento da despesa empenhada e liquidada no Exercício Atual", pelo texto, qualquer que seja o código) | |
 | L | OB de regularização (sempre "OB já encaminhada ao banco") | Sim ou vazio |
 
 Datas e valores formatados como data/número no Excel são convertidos sozinhos. Para domicílio com zero à esquerda (001), use texto ou o formato `000`.

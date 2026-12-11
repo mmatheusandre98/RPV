@@ -8,6 +8,8 @@ Substitui o script antigo em Node/Puppeteer, que tinha usuário e senha no códi
 
 Página de instalação e conferência da planilha (GitHub Pages): `index.html`. Tutorial resumido: `TUTORIAL.md`.
 
+Planilha modelo: `modelo-planilha-RPV.xlsx`.
+
 Teste numa cópia simulada das telas do SIAFE: `node testes/teste-mock.js` (precisa do Playwright).
 
 Feito por Matheus André dos Santos Mendonça – ID 51612119

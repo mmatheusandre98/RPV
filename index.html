@@ -118,6 +118,7 @@
   <div class="botoes">
     <label class="bt cheio" for="arq">📂 Abrir planilha do Excel</label>
     <input type="file" id="arq" accept=".xlsx,.csv,.txt" style="position:absolute;opacity:0;width:1px;height:1px">
+    <a class="bt" href="modelo-planilha-RPV.xlsx" download>⬇ Planilha modelo</a>
     <button class="bt" id="bEx" type="button">Ver exemplo</button>
     <span id="arqMsg" class="legenda" role="status"></span>
   </div>
@@ -154,6 +155,7 @@
     <li>Abre o .xlsx direto (ou .csv, ou linhas coladas), com ou sem cabeçalho.</li>
     <li>Confere antes: datas que não existem, competência, valor, colunas faltando, vencimento antes da programação e NL repetida com o mesmo valor.</li>
     <li>Pausar, continuar, pular linha, parar e refazer só as linhas com erro.</li>
+    <li>Domicílio de destino sempre BCO AUTENTIC; origem pela UG (123422 = 4237, 123400 = 3123). Clica no campo, digita e clica fora para o SIAFE completar.</li>
     <li>No item, escolhe sempre a operação "Pagamento da despesa empenhada e liquidada no Exercício Atual" (pelo texto, qualquer que seja o código) e copia o saldo disponível para o Valor.</li>
     <li>O erro diz em que etapa parou (ex.: "Item: operação patrimonial") e o número de cada PD emitida fica anotado.</li>
     <li>Modo lento para dias em que o SIAFE está instável.</li>
@@ -190,11 +192,11 @@
 
   /* Conferência da planilha (usa o mesmo leitor do robô) */
   const R = window.RoboPD;
-  const EX = ['Data prog.;Vencimento;UG liq.;NL;UG pag.;Dom. origem;Dom. destino;Competência;;Valor;Op. patrimonial;Regularização',
-    '01/12/2026;15/12/2026;220100;2026NL01234;220100;104;001;11/2026;;1.234,56;Pagamento de despesa;',
-    '01/12/2026;15/12/2026;220100;2026NL01235;220100;104;001;11/2026;;2.000,00;Pagamento de despesa;Sim',
-    '01/12/2026;31/11/2026;220100;2026NL01236;220100;104;001;13/2026;;abc;Pagamento de despesa;'].join('\n');
-  const LAYEX = ['01/12/2026', '15/12/2026', '220100', '2026NL01234', '220100', '(vazia)', '001', '11/2026', '(vazia)', '305,88 (opcional)', '(vazia)', 'Sim = OB já encaminhada ao banco'];
+  const EX = ['Data prog.;Vencimento;UG liq.;NL;UG pag.;Dom. origem;;Competência;;Valor;;Regularização',
+    '15/12/2026;15/12/2026;123422;2026NL01234;123422;;;11/2026;;;;',
+    '15/12/2026;15/12/2026;123400;2026NL01235;123400;;;11/2026;;305,88;;Sim',
+    '15/12/2026;31/11/2026;123500;2026NL01236;123500;;;13/2026;;;;'].join('\n');
+  const LAYEX = ['15/12/2026', '15/12/2026', '123422', '2026NL01234', '123422', '4237 (automático para 123422 e 123400)', '(vazia)', '11/2026', '(vazia)', '305,88 (opcional)', '(vazia)', 'Sim = OB já encaminhada ao banco'];
   const brl = (v) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
   function conferir() {
     const t = $('txt').value;
@@ -204,7 +206,7 @@
     const ok = L.filter((l) => l.status !== 'invalida');
     const tot = ok.reduce((a, l) => a + R.valorNumero(l.c.valor), 0);
     const av = L.filter((l) => l.avisos.length).length;
-    $('res').innerHTML = `<div class="kpis"><div><b>${ok.length} de ${L.length}</b>linhas prontas</div><div><b>${L.length - ok.length}</b>com erro</div><div><b>${av}</b>com aviso</div><div><b>${brl(tot)}</b>total das prontas</div></div>
+    $('res').innerHTML = `<div class="kpis"><div><b>${ok.length} de ${L.length}</b>linhas prontas</div><div><b>${L.length - ok.length}</b>com erro</div><div><b>${av}</b>com aviso</div><div><b>${brl(tot)}</b>valor informado (opcional)</div></div>
       <div class="scroll"><table><thead><tr><th>Linha</th><th>Programação</th><th>NL</th><th>Comp.</th><th>Valor</th><th>Op. patrimonial</th><th>Situação</th></tr></thead><tbody>
       ${L.map((l) => `<tr><td>${l.n}</td><td>${esc(l.c.dataProg)}</td><td>${esc(l.c.nl)}${l.c.regularizacao ? ' <span class="legenda">(regularização)</span>' : ''}</td><td>${esc(l.c.competencia)}</td><td class="num">${esc(l.c.valor)}</td><td>${esc(l.c.opPatrimonial)}</td>
         <td><span class="st ${l.status === 'invalida' ? 'er' : 'ok'}">${l.status === 'invalida' ? 'Com erro' : 'Pronta'}</span>${l.erros.length ? `<div class="er">${esc(l.erros.join('; '))}</div>` : ''}${l.avisos.length ? `<div class="an">${esc(l.avisos.join('; '))}</div>` : ''}</td></tr>`).join('')}

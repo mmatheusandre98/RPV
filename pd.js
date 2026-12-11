@@ -1,4 +1,4 @@
-/* RPV · Robô de PD Orçamentária no SIAFE-Rio2 (favorito/bookmarklet) v1.4
+/* RPV · Robô de PD Orçamentária no SIAFE-Rio2 (favorito/bookmarklet) v1.5
  * Clique no favorito com o SIAFE aberto e logado. O SIAFE passa a rodar
  * dentro de um quadro nesta mesma aba e o robô controla esse quadro.
  * Sem senha no código. */
@@ -14,7 +14,7 @@
    * CONFIGURAÇÃO
    * ================================================================ */
   const CHAVE = 'roboPD.v1';
-  const VERSAO = '1.4';
+  const VERSAO = '1.5';
   const URL_EXECUCAO = '/Siafe/faces/execucao/financeira/execucaoFinanceiraMain.jsp';
   let QUADRO = null; // iframe com o SIAFE
   const W = () => (QUADRO ? QUADRO.contentWindow : window);
@@ -35,7 +35,13 @@
   }
   // Regras fixas da COOEF
   const TIPO_REGULARIZACAO = 'OB ja encaminhada ao banco';
-  const DOMICILIO_ORIGEM = 'BCO AUTENTIC';
+  // Destino é sempre o BCO AUTENTIC. A origem depende da UG:
+  const DOMICILIO_DESTINO = 'BCO AUTENTIC';
+  const ORIGEM_POR_UG = { '123422': '4237', '123400': '3123' };
+  function domicilioOrigem(c) {
+    const so = (x) => String(x || '').replace(/\D/g, '');
+    return ORIGEM_POR_UG[so(c.ugPag)] || ORIGEM_POR_UG[so(c.ugLiq)] || so(c.domOrigem);
+  }
   const OPERACAO_PATRIMONIAL = 'Pagamento da despesa empenhada e liquidada no Exercicio Atual';
   const SEL = {
     dataProg: '[id="tplSip:itxDataProgramacao::content"]',
@@ -98,8 +104,8 @@
     { k: 'ugLiq', nome: 'UG liquidante', col: 'C' },
     { k: 'nl', nome: 'Nota de liquidação', col: 'D' },
     { k: 'ugPag', nome: 'UG pagadora', col: 'E' },
-    { k: 'domOrigem', nome: '(não usada: origem é sempre BCO AUTENTIC)', col: 'F' },
-    { k: 'domDestino', nome: 'Domicílio destino', col: 'G' },
+    { k: 'domOrigem', nome: 'Domicílio bancário de origem (UG 123422 = 4237, UG 123400 = 3123; outras UGs: o da planilha)', col: 'F' },
+    { k: 'domDestino', nome: '(não usada: destino é sempre BCO AUTENTIC)', col: 'G' },
     { k: 'competencia', nome: 'Competência', col: 'H' },
     { k: 'colI', nome: '(não usada)', col: 'I' },
     { k: 'valor', nome: 'Valor (só para conferir: o robô usa o saldo disponível)', col: 'J' },
@@ -128,7 +134,12 @@
       if (!c.ugLiq) erros.push('UG liquidante vazia');
       if (!c.nl) erros.push('NL vazia');
       if (!c.ugPag) erros.push('UG pagadora vazia');
-      if (!c.domDestino) erros.push('domicílio de destino vazio');
+      {
+        const so = (x) => String(x || '').replace(/\D/g, '');
+        const regra = ORIGEM_POR_UG[so(c.ugPag)] || ORIGEM_POR_UG[so(c.ugLiq)];
+        if (!regra && !so(c.domOrigem)) erros.push('domicílio de origem vazio (UG sem regra fixa)');
+        if (regra && so(c.domOrigem) && so(c.domOrigem) !== regra) avisos.push('domicílio de origem da planilha (' + c.domOrigem + ') diferente da regra da UG (' + regra + '); vou usar ' + regra);
+      }
       const mc = /^(?:\d{2}\/)?(\d{2})\/\d{4}$/.exec(c.competencia);
       if (!mc || +mc[1] < 1 || +mc[1] > 12) erros.push('competência inválida');
       if (c.valor && (!/^\d{1,3}(\.?\d{3})*(,\d{1,2})?$/.test(c.valor) || valorNumero(c.valor) <= 0)) erros.push('valor inválido');
@@ -430,10 +441,11 @@
   async function clicar(seletor) {
     return clicarElemento(await aguardar(seletor));
   }
-  async function clicarElemento(el) {
+  async function clicarElemento(el, semEspera) {
     el.scrollIntoView({ block: 'center' });
     ['mouseover', 'mousedown', 'mouseup'].forEach((t) => el.dispatchEvent(new MouseEvent(t, { bubbles: true, cancelable: true, view: el.ownerDocument.defaultView })));
     el.click();
+    if (semEspera) return el;
     await aguardarSiafe();
     await new Promise((r) => setTimeout(r, 400 * fator()));
     return el;
@@ -448,6 +460,8 @@
     opts = opts || {};
     const el = await aguardar(seletor);
     if (!(await aguardarLiberado(el, 20000))) throw new Error('o campo "' + (NOME_CAMPO[seletor] || seletor) + '" está bloqueado');
+    // clica no campo (como a pessoa faz), coloca o texto e depois clica fora
+    await clicarElemento(el, true);
     el.focus();
     disparar(el, 'focus');
     // Coloca o texto inteiro de uma vez e avisa o SIAFE UMA vez só.
@@ -457,13 +471,18 @@
     disparar(el, 'change');
     if (opts.enter) tecla(el, 'Enter');
     if (opts.tab) tecla(el, 'Tab');
-    if (opts.sair !== false) {
-      el.blur();
-      disparar(el, 'blur');
-    }
+    if (opts.sair !== false) clicarFora(el);
     await aguardarSiafe();
     await new Promise((r) => setTimeout(r, 400 * fator())); // pausa curta entre um campo e outro
     return el;
+  }
+  // "Clicar fora": clica numa área vazia da página, o que faz o SIAFE completar o campo sozinho
+  function clicarFora(el) {
+    const d = el.ownerDocument;
+    const w = d.defaultView;
+    const alvo = d.body;
+    ['mousedown', 'mouseup', 'click'].forEach((t) => alvo.dispatchEvent(new MouseEvent(t, { bubbles: true, cancelable: true, view: w, clientX: 2, clientY: 2 })));
+    el.blur(); // o navegador dispara blur/focusout uma vez só
   }
   const semAcento = (t) => String(t).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
   // Escolhe opção em lista (select nativo ou combo do SIAFE)
@@ -560,10 +579,10 @@
     await preencherSeNecessario(SEL.ugPag, s.ugPag);
 
     etapa('Domicílio de origem');
-    await preencherSeNecessario(SEL.domOrigem, DOMICILIO_ORIGEM);
+    await preencherSeNecessario(SEL.domOrigem, domicilioOrigem(s));
 
     etapa('Domicílio de destino');
-    await escolher(SEL.domDestino, s.domDestino);
+    await preencherSeNecessario(SEL.domDestino, DOMICILIO_DESTINO);
 
     etapa('Competência');
     let ok = false;

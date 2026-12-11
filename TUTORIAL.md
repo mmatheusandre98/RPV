@@ -10,7 +10,7 @@ A versão completa está na página do projeto (`index.html`, publicada no GitHu
 
 ## 2. A planilha
 
-Primeira aba do arquivo, uma PD por linha, cabeçalho opcional:
+Use a planilha modelo `modelo-planilha-RPV.xlsx` (botão na página do projeto). Primeira aba do arquivo, uma PD por linha, cabeçalho opcional:
 
 | Col. | Campo | Exemplo |
 |---|---|---|
@@ -19,8 +19,8 @@ Primeira aba do arquivo, uma PD por linha, cabeçalho opcional:
 | C | UG liquidante | 220100 |
 | D | Nota de liquidação | 2026NL01234 |
 | E | UG pagadora | 220100 |
-| F | (não usada: a origem é sempre BCO AUTENTIC) | |
-| G | Domicílio bancário de destino | 001 |
+| F | Domicílio bancário de origem: UG 123422 = **4237**, UG 123400 = **3123** (o RPV já sabe; para outras UGs, informe aqui) | 4237 |
+| G | (não usada: o destino é sempre **BCO AUTENTIC**) | |
 | H | Competência | 11/2026 |
 | I | (não usada) | |
 | J | Valor (opcional, só para conferir: o RPV usa o **saldo disponível** do item) | 1.234,56 |

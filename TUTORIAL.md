@@ -31,19 +31,24 @@ Datas e valores formatados como data/número no Excel são convertidos sozinhos.
 
 ## 3. Emitir
 
-1. Entre no SIAFE-Rio2 normalmente (com MFA) e clique em **▶ RPV**. Painel à esquerda, SIAFE à direita.
-2. Aba **Planilha**: **Abrir arquivo do Excel** (ou cole e clique em **Conferir planilha**). Linhas com erro ficam marcadas e não rodam.
-3. Aba **Execução**: **Iniciar**. Por padrão ele para antes de contabilizar: **Continuar** ou **Pular linha**. Desmarque a opção quando confiar.
-4. Aba **Histórico**: **Copiar resultado** e cole no Excel.
+1. Entre no SIAFE-Rio2 normalmente (com MFA) e clique em **▶ RPV**. Painel à esquerda, SIAFE à direita, e o RPV já abre sozinho **Execução › Execução Financeira › PD Orçamentária › + Inserir**. Se não abrir, clique em **＋ Abrir PD nova**.
+2. Aba **Emitir**: **📂 Abrir planilha do Excel** (ou aba **Planilha** para colar linhas). Linhas com erro ficam marcadas e não rodam.
+3. Escolha:
+   - **▶ Preencher esta PD**: preenche só a próxima da fila e para.
+   - **▶▶ Emitir todas**: preenche, contabiliza e já abre o **+ Inserir** da próxima, até acabar a planilha.
+4. Em **Opções** você decide quando ele para antes de contabilizar: **só a primeira PD** (padrão), **todas** ou **nenhuma**. Na pausa: **✔ Contabilizar e seguir** ou **⏭ Pular esta PD**.
+5. A qualquer momento: **⏸ Pausar**, **⏭ Pular esta PD** (vai para a próxima com os dados da planilha) ou **■ Parar**. O cartão da PD mostra cada etapa (✓ feita, ● agora).
+6. Aba **Histórico**: **Copiar resultado** e cole no Excel.
 
 ## 4. Se algo der errado
 
 | Situação | O que fazer |
 |---|---|
-| Linha com **Erro** | A mensagem diz a etapa (ex.: "Item: operação patrimonial"). A PD **não** foi contabilizada. Corrija e use **Refazer linhas com erro**. |
+| **Cartão vermelho de erro** | Ele diz **onde parou** (a etapa), **o que houve**, **o que fazer** e a mensagem do SIAFE. Escolha **↻ Tentar de novo**, **⏭ Pular e ir para a próxima** ou **■ Parar**. A PD **não** foi contabilizada. |
+| Quero que ele não pare nos erros | **Opções** → **Se der erro, pular sozinho para a próxima**. No fim, **↻ Refazer as com erro/puladas**. |
 | Linha com **Conferir** | O Contabilizar já tinha sido confirmado quando deu problema. Veja no SIAFE se a PD saiu antes de refazer. |
-| "Não consegui preencher a Competência" | Confira NL e competência na tela e clique em **Continuar**. |
-| Aba fechada no meio | Abra o SIAFE e clique no botão de novo: ele continua de onde parou. |
-| SIAFE lento | Marque **Modo lento**. |
-| Parou em alguma etapa | Aba **Histórico** → **Copiar diagnóstico** e cole na conversa com o Claude: vai a lista dos campos da tela (sem senha) e o histórico. |
+| "Não abri a tela de PD nova" | Veja se o SIAFE não caiu na tela de login. Entre de novo e clique em **↻ Tentar abrir de novo**. |
+| Aba fechada no meio | Abra o SIAFE e clique no botão de novo: as PDs que faltavam continuam na fila. Clique em **▶▶ Emitir todas**. |
+| SIAFE lento | **Opções** → **Modo lento**. |
+| Parou e não sei por quê | Aba **Histórico** → **🩺 Copiar diagnóstico** e cole na conversa com o Claude: vai a lista dos campos da tela (sem senha) e o histórico. |
 | Quero sair do robô | **✖** no painel (pause antes). |

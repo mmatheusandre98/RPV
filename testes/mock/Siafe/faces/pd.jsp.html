@@ -24,6 +24,8 @@ let ocupadoAte=0;window.atropelos=0;
 window.AdfPage={PAGE:{isSynchronizedWithServer:()=>Date.now()>ocupadoAte}};
 document.addEventListener('change',()=>{if(Date.now()<ocupadoAte)window.atropelos++;ocupadoAte=Date.now()+1200;localStorage.mockAtropelos=window.atropelos},true);
 // Simula a NL: 1,5 s depois de informada, libera UG pagadora e destino e traz a origem pronta
+// NL terminada em 999999 simula NL inexistente: o SIAFE apaga o campo e mostra a mensagem
+document.getElementById('tplSip:outroNome:nl::content').addEventListener('change',e=>{if(/999999$/.test(e.target.value)){setTimeout(()=>{e.target.value='';const m=document.createElement('div');m.setAttribute('role','alert');m.textContent='Nota de Liquidação não encontrada para a UG informada.';document.body.appendChild(m)},700)}});
 document.getElementById('tplSip:outroNome:nl::content').addEventListener('change',()=>{setTimeout(()=>{
  document.getElementById('tplSip:lovUgPagadora:itxLovDec::content').disabled=false;
  document.getElementById('tplSip:cbxDomicilioBancarioDestino::content').disabled=false;

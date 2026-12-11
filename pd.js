@@ -1,4 +1,4 @@
-/* RPV · Robô de PD Orçamentária no SIAFE-Rio2 (favorito/bookmarklet) v1.6
+/* RPV · Robô de PD Orçamentária no SIAFE-Rio2 (favorito/bookmarklet) v2.0
  * Clique no favorito com o SIAFE aberto e logado. O SIAFE passa a rodar
  * dentro de um quadro nesta mesma aba e o robô controla esse quadro.
  * Sem senha no código. */
@@ -14,7 +14,7 @@
    * CONFIGURAÇÃO
    * ================================================================ */
   const CHAVE = 'roboPD.v1';
-  const VERSAO = '1.6';
+  const VERSAO = '2.0';
   const URL_EXECUCAO = '/Siafe/faces/execucao/financeira/execucaoFinanceiraMain.jsp';
   let QUADRO = null; // iframe com o SIAFE
   const W = () => (QUADRO ? QUADRO.contentWindow : window);
@@ -293,7 +293,7 @@
   /* ================================================================
    * ESTADO (sobrevive à troca de página do SIAFE)
    * ================================================================ */
-  const PADRAO = { linhas: [], idx: 0, rodando: false, pausado: false, etapa: '', conferir: true, lento: false, log: [], motivoPausa: '' };
+  const PADRAO = { linhas: [], idx: 0, rodando: false, pausado: false, etapa: '', conferirModo: 'primeira', jaConferiu: false, seguirComErro: false, modo: 'todas', lento: false, log: [], motivoPausa: '', erro: null };
   let E = carregar();
   function carregar() {
     try {
@@ -547,9 +547,18 @@
   }
 
   let etapaTxt = '';
+  // Etapas da PD, na ordem da tela (aparecem no painel com ✓)
+  const ETAPAS = ['Datas', 'OB de regularização', 'UG liquidante', 'Nota de liquidação', 'UG pagadora', 'Domicílio de origem', 'Domicílio de destino', 'Competência', 'Item', 'Processo', 'Conferência', 'Contabilizar'];
+  let etapaIdx = -1;
   function etapa(t) {
     etapaTxt = t;
+    const i = ETAPAS.findIndex((e) => t && t.startsWith(e));
+    if (i >= 0) etapaIdx = i;
+    if (!t) etapaIdx = -1;
     desenhar();
+  }
+  function precisaConferir() {
+    return E.conferirModo === 'todas' || (E.conferirModo === 'primeira' && !E.jaConferiu);
   }
 
   async function preencher(L) {
@@ -645,8 +654,12 @@
     await clicar(SEL.copiarProcesso);
     await esperar(1500);
 
-    if (E.conferir) {
-      await pausarParaUsuario('Linha ' + L.n + ' preenchida com valor R$ ' + (L.valorUsado || '?') + (L.avisoValor ? ' (ATENÇÃO: ' + L.avisoValor + ')' : '') + '. Confira a PD na tela e clique em Continuar para contabilizar (ou Pular linha).');
+    if (precisaConferir()) {
+      etapa('Conferência');
+      E.pausaTipo = 'conferir';
+      await pausarParaUsuario('PD da linha ' + L.n + ' preenchida, valor R$ ' + (L.valorUsado || '?') + (L.avisoValor ? '. ATENÇÃO: ' + L.avisoValor : '') + '. Confira a PD ao lado e clique em Contabilizar e seguir.');
+      E.pausaTipo = '';
+      E.jaConferiu = true;
     }
 
     etapa('Contabilizar');
@@ -661,36 +674,100 @@
     if (m) L.pd = m[0];
   }
 
-  // Abre uma PD Orçamentária nova. Pode trocar de página: o robô continua sozinho depois.
-  async function abrirNovaPD() {
+  // Abre uma PD Orçamentária nova: Execução > Execução Financeira > PD Orçamentária > + Inserir
+  function telaDeLogin() {
+    const senha = D().querySelector('input[type=password]');
+    return !!(senha && visivel(senha));
+  }
+  function botaoInserir() {
+    return porTexto(['Inserir', '+ Inserir', ' Inserir']) || D().querySelector(SEL.botaoNovo);
+  }
+  async function abrirNovaPD(tentativa) {
+    tentativa = tentativa || 1;
+    if (tentativa > 4) throw new Error('não consegui chegar na tela "Inserir PD Orçamentária"');
+    await aguardarSiafe();
     if (formularioVazio()) return true;
+    if (telaDeLogin()) throw new Error('o SIAFE está na tela de login');
+    try { W().onbeforeunload = null; } catch (e) {}
     if (E.etapa === 'busca') {
-      // voltamos da busca: clica em "Inserir"
-      etapa('Abrindo PD nova');
+      // estamos na lista de PD Orçamentária: clica em "+ Inserir"
+      etapa('Abrindo PD nova: + Inserir');
       E.etapa = 'novo';
       salvar();
-      await clicar(SEL.botaoNovo);
-      return aguardarCondicao(formularioVazio, 60000);
+      const ins = botaoInserir();
+      if (ins) {
+        await clicarElemento(ins);
+        if (await aguardarCondicao(formularioVazio, 60000)) return true;
+      }
+      E.etapa = '';
+      return abrirNovaPD(tentativa + 1);
     }
     const busca = D().querySelector(SEL.buscaCadastro);
     const emExecucao = /execucaoFinanceiraMain/.test(W().location.pathname);
     const campo = visivel(busca) ? busca : emExecucao ? D().querySelector('input[type="text"]') : null;
     if (campo) {
-      etapa('Procurando "PD Orçamentária"');
+      etapa('Abrindo PD nova: PD Orçamentária');
       E.etapa = 'busca';
       salvar();
       if (!campo.id) campo.id = 'roboPD-busca';
       const carga = esperarCarga(30000);
       await digitar('[id="' + campo.id + '"]', 'PD Orçamentária', { enter: true, sair: false });
       await carga;
-      await esperar(1500);
-      return abrirNovaPD();
+      await esperar(1000);
+      return abrirNovaPD(tentativa + 1);
     }
-    etapa('Indo para Execução Financeira');
+    etapa('Abrindo PD nova: Execução Financeira');
     E.etapa = '';
     salvar();
     await irPara(URL_EXECUCAO);
-    return abrirNovaPD();
+    return abrirNovaPD(tentativa + 1);
+  }
+
+  // Explica o erro em português: onde parou, o que aconteceu e o que fazer
+  function mensagemDoSiafe() {
+    try {
+      const d = D();
+      const sel = '[role=alert],[role=alertdialog],.AFNoteWindow,.af_messages,[id*="msgs" i],[class*="Message" i][class*="rror" i]';
+      for (const el of d.querySelectorAll(sel)) {
+        const t = (el.innerText || '').replace(/\s+/g, ' ').trim();
+        if (t && visivel(el) && t.length > 3) return t.slice(0, 300);
+      }
+    } catch (e) {}
+    return '';
+  }
+  function explicar(onde, err, L) {
+    const m = String((err && err.message) || err || '');
+    let oque = m, fazer = 'Olhe a tela do SIAFE ao lado. Corrija o que for preciso e clique em Tentar de novo, ou pule esta PD.';
+    let r;
+    if ((r = /não encontrei na tela o campo "?([^"]+)"?/.exec(m))) {
+      oque = 'O campo ' + r[1] + ' não apareceu na tela.';
+      fazer = 'Veja se a tela "Inserir PD Orçamentária" está aberta e se o SIAFE terminou de carregar. Depois clique em Tentar de novo.';
+    } else if ((r = /campo "([^"]+)" (está|ficou) bloqueado/.exec(m)) || (r = /lista "([^"]+)" está bloqueada/.exec(m))) {
+      oque = 'O campo ' + r[1] + ' ficou bloqueado (cinza) e o robô não conseguiu preencher.';
+      fazer = 'Isso acontece quando a Nota de Liquidação não carrega. Confira se a NL ' + L.c.nl + ' existe, é da UG ' + L.c.ugLiq + ' e ainda tem saldo.';
+    } else if (/apagou a NL/.test(m)) {
+      oque = 'O SIAFE não aceitou a Nota de Liquidação ' + L.c.nl + '.';
+      fazer = 'Confira a NL na planilha (número e ano) e se ela já não foi usada em outra PD.';
+    } else if ((r = /opção "([^"]+)" não existe/.exec(m))) {
+      oque = 'A lista não tem a opção "' + r[1] + '".';
+      fazer = 'Abra a lista na tela e veja quais opções aparecem. Se o nome mudou no SIAFE, avise para atualizar o RPV.';
+    } else if (/saldo disponível/.test(m)) {
+      oque = 'O item da PD está sem saldo disponível.';
+      fazer = 'Confira se a NL ' + L.c.nl + ' já foi paga em outra PD ou se a competência está certa.';
+    } else if (/não ficou igual ao saldo|não ficou com/.test(m)) {
+      oque = m.charAt(0).toUpperCase() + m.slice(1) + '.';
+      fazer = 'Confira o campo na tela. Clique em Tentar de novo para refazer esta PD.';
+    } else if (/tela de login/.test(m)) {
+      oque = 'O SIAFE saiu da sessão (está pedindo login).';
+      fazer = 'Faça o login de novo no quadro ao lado e clique em Tentar de novo.';
+    } else if (/Inserir PD Orçamentária/.test(m)) {
+      oque = 'Não consegui abrir a tela de PD nova.';
+      fazer = 'No SIAFE ao lado, vá em Execução > Execução Financeira > PD Orçamentária > + Inserir e clique em Tentar de novo.';
+    }
+    if (L && L.contabilizado) {
+      fazer = 'ATENÇÃO: o Contabilizar já tinha sido confirmado. Confira no SIAFE se a PD saiu ANTES de emitir de novo.';
+    }
+    return { onde: onde || '-', oque, fazer, siafe: mensagemDoSiafe(), tecnico: m };
   }
 
   /* ================================================================
@@ -698,7 +775,7 @@
    * ================================================================ */
   let pausaResolver = null;
   let pularPendente = false;
-  // Se estiver pausado, espera o usuário clicar em Continuar ou Pular linha
+  // Se estiver pausado, espera o usuário clicar em Continuar ou Pular
   async function pontoDePausa() {
     if (cancelar) throw new Error('parado pelo usuário');
     if (E.pausado) await new Promise((r) => (pausaResolver = r));
@@ -713,11 +790,25 @@
   async function pausarParaUsuario(motivo) {
     E.pausado = true;
     E.motivoPausa = motivo;
-    aba = 'execucao';
+    aba = 'emitir';
     salvar();
     await pontoDePausa();
   }
+  // Depois de um erro: espera Tentar de novo / Pular / Parar
+  let escolhaResolver = null;
+  function esperarEscolha() {
+    aba = 'emitir';
+    salvar();
+    return new Promise((r) => (escolhaResolver = r));
+  }
+  function escolher_(op) {
+    const r = escolhaResolver;
+    escolhaResolver = null;
+    if (r) r(op);
+  }
+
   let executando = false;
+  let navegando = false;
   async function executar() {
     if (executando) return;
     executando = true;
@@ -728,37 +819,46 @@
         const L = linhaAtual();
         if (!L) {
           E.rodando = false;
-          etapa('');
           log('Terminou. ' + resumo(), 'ok');
           break;
         }
-        // linha estava em andamento quando a página recarregou
-        if (L.status === 'rodando') {
-          if (L.contabilizado) {
-            L.status = 'verificar';
-            L.msg = 'a página recarregou depois de contabilizar: confira no SIAFE se a PD saiu';
-            log('Linha ' + L.n + ': ' + L.msg, 'aviso');
-            salvar();
-            continue;
-          }
-          if (formularioVazio() === false && D().querySelector(SEL.dataProg)) {
-            // formulário pela metade: recomeça numa PD nova
-            E.etapa = '';
-            salvar();
-            await irPara(URL_EXECUCAO);
-          }
+        if (L.status === 'rodando' && L.contabilizado) {
+          L.status = 'verificar';
+          L.msg = 'a tela recarregou depois do Contabilizar: confira no SIAFE se a PD saiu';
+          log('Linha ' + L.n + ': ' + L.msg, 'aviso');
+          salvar();
+          continue;
         }
-        const aberta = await abrirNovaPD();
-        if (!aberta) throw new Error('o formulário da PD nova não apareceu');
+        // abre a PD nova (+ Inserir); se não der, explica e espera
+        try {
+          navegando = true;
+          await abrirNovaPD();
+        } catch (err) {
+          navegando = false;
+          if (cancelar || !E.rodando) break;
+          if (err && err.pular) { L.status = 'pulada'; L.msg = 'pulada por você'; salvar(); continue; }
+          E.erro = Object.assign(explicar(etapaTxt || 'Abrindo PD nova', err, L), { n: L.n });
+          log('Não consegui abrir a PD nova: ' + E.erro.oque, 'erro');
+          const op = await esperarEscolha();
+          E.erro = null;
+          if (op === 'parar') { E.rodando = false; break; }
+          if (op === 'pular') { L.status = 'pulada'; L.msg = 'pulada por você'; }
+          salvar();
+          continue;
+        } finally {
+          navegando = false;
+        }
         E.etapa = '';
         L.status = 'rodando';
         L.tentativas++;
-        log('Linha ' + L.n + ': começando (NL ' + L.c.nl + ', competência ' + L.c.competencia + ')');
+        L.contabilizado = false;
+        log('Linha ' + L.n + ': preenchendo (NL ' + L.c.nl + ', competência ' + L.c.competencia + ')');
         try {
           await preencher(L);
           L.status = 'ok';
           L.msg = L.pd ? 'PD ' + L.pd : 'contabilizada';
-          log('Linha ' + L.n + ': OK ' + (L.pd ? '(' + L.pd + ')' : ''), 'ok');
+          log('Linha ' + L.n + ': PD emitida ' + (L.pd ? '(' + L.pd + ')' : ''), 'ok');
+          if (E.modo === 'uma') E.rodando = false;
         } catch (err) {
           if (cancelar || !E.rodando) {
             if (L.status === 'rodando') L.status = L.contabilizado ? 'verificar' : 'pendente';
@@ -767,85 +867,132 @@
           }
           if (err && err.pular) {
             L.status = 'pulada';
-            L.msg = 'pulada pelo usuário';
+            L.msg = 'pulada por você';
             log('Linha ' + L.n + ': pulada', 'aviso');
           } else {
+            const info = explicar(etapaTxt, err, L);
             L.status = L.contabilizado ? 'verificar' : 'erro';
-            L.msg = 'erro em "' + etapaTxt + '": ' + (err && err.message ? err.message : err) + (L.contabilizado ? ' (o Contabilizar já tinha sido confirmado: confira no SIAFE)' : ' (PD não contabilizada)');
-            log('Linha ' + L.n + ': ' + L.msg, 'erro');
+            L.msg = 'Parou em "' + info.onde + '": ' + info.oque;
+            L.erroInfo = info;
+            log('Linha ' + L.n + ': ' + L.msg + (info.siafe ? ' | SIAFE: ' + info.siafe : ''), 'erro');
+            if (!E.seguirComErro || L.contabilizado) {
+              E.erro = Object.assign({ n: L.n }, info);
+              const op = await esperarEscolha();
+              E.erro = null;
+              if (op === 'tentar' && !L.contabilizado) { L.status = 'pendente'; L.msg = ''; log('Linha ' + L.n + ': tentando de novo'); }
+              if (op === 'pular' && !L.contabilizado) { L.status = 'pulada'; log('Linha ' + L.n + ': pulada, indo para a próxima', 'aviso'); }
+              if (op === 'parar') { E.rodando = false; }
+            }
           }
         }
+        etapa('');
         salvar();
         if (!E.rodando) break;
-        // volta para uma PD nova
-        E.etapa = '';
-        const busca = D().querySelector(SEL.buscaCadastro);
-        if (!visivel(busca)) {
-          salvar();
-          await irPara(URL_EXECUCAO);
-        }
+        // segue direto para a próxima PD (o começo do laço abre o + Inserir)
       }
     } catch (err) {
-      if (cancelar || !E.rodando) { executando = false; return; }
-      if (err && err.pular) { const L = linhaAtual(); if (L) { L.status = 'pulada'; L.msg = 'pulada pelo usuário'; } salvar(); executando = false; return executar(); }
-      E.pausado = true;
-      E.motivoPausa = 'Não consegui voltar para uma PD nova (' + err.message + '). Deixe uma PD Orçamentária nova aberta e clique em Continuar.';
-      log(E.motivoPausa, 'erro');
-      salvar();
-      executando = false;
-      return; // Continuar chama executar() de novo
+      log('Erro inesperado: ' + err.message, 'erro');
+      E.rodando = false;
     } finally {
+      executando = false;
       etapa('');
+      salvar();
     }
-    executando = false;
-    salvar();
   }
   function resumo() {
     const c = { ok: 0, erro: 0, verificar: 0, pulada: 0, pendente: 0, invalida: 0 };
     E.linhas.forEach((l) => (c[l.status] = (c[l.status] || 0) + 1));
-    return c.ok + ' ok, ' + c.erro + ' com erro, ' + c.verificar + ' para conferir, ' + c.pulada + ' puladas';
+    return c.ok + ' emitidas, ' + c.erro + ' com erro, ' + c.verificar + ' para conferir, ' + c.pulada + ' puladas';
+  }
+  function contar() {
+    const c = { ok: 0, erro: 0, verificar: 0, pulada: 0, pendente: 0, invalida: 0, rodando: 0 };
+    E.linhas.forEach((l) => (c[l.status] = (c[l.status] || 0) + 1));
+    return c;
+  }
+  // Abre a tela "+ Inserir" sem começar a preencher (ao clicar no RPV ou no botão)
+  async function prepararInserir() {
+    if (executando || navegando) return;
+    navegando = true;
+    E.avisoTela = '';
+    desenhar();
+    try {
+      await abrirNovaPD();
+      E.avisoTela = 'ok';
+    } catch (err) {
+      E.avisoTela = explicar('Abrindo PD nova', err, { c: {} }).oque;
+    } finally {
+      navegando = false;
+      E.etapa = '';
+      etapa('');
+      salvar();
+    }
+  }
+  function comecar(modo) {
+    if (executando || navegando) return;
+    E.rodando = true; E.pausado = false; E.etapa = ''; E.modo = modo; E.erro = null;
+    if (modo === 'todas') E.jaConferiu = false;
+    const n = E.linhas.filter((l) => l.status === 'pendente').length;
+    log(modo === 'uma' ? 'Preenchendo a próxima PD.' : 'Emitindo ' + n + ' PDs.');
+    aba = 'emitir';
+    salvar();
+    executar();
   }
 
   /* ================================================================
    * PAINEL
    * ================================================================ */
-  let painel, aba = 'planilha', minimizado = false;
+  let painel, aba = 'emitir', minimizado = false;
   try { minimizado = localStorage.getItem(CHAVE + '.min') === '1'; } catch (e) {}
   const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const ROTULO = { pendente: 'Na fila', rodando: 'Em andamento', ok: 'OK', erro: 'Erro', verificar: 'Conferir', pulada: 'Pulada', invalida: 'Inválida' };
+  const ROTULO = { pendente: 'Na fila', rodando: 'Preenchendo', ok: 'Emitida', erro: 'Erro', verificar: 'Conferir', pulada: 'Pulada', invalida: 'Inválida' };
+  const MODELO_URL = 'https://mmatheusandre98.github.io/RPV/modelo-planilha-RPV.xlsx';
 
   const CSS = `
-  #roboPD{position:fixed;top:12px;right:12px;width:min(460px,calc(100vw - 24px));max-height:calc(100vh - 24px);display:flex;flex-direction:column;z-index:2147483647;
-    background:#fff;color:#10131a;font:13px/1.45 system-ui,Segoe UI,Arial,sans-serif;border:1px solid #d9e3ef;border-radius:10px;box-shadow:0 12px 32px rgba(16,19,26,.22);overflow:hidden}
+  #roboPD{--az:#0b5cad;--aze:#08427d;--azc:#e8f1fb;--tx:#1d2733;--ci:#5f6b7a;--bo:#d9e3ef;--ok:#107c10;--okc:#e3f4e3;--er:#a4262c;--erc:#fde7e9;--an:#8a6d00;--anc:#fff6e0;
+    position:fixed;top:12px;right:12px;width:min(440px,calc(100vw - 24px));max-height:calc(100vh - 24px);display:flex;flex-direction:column;z-index:2147483647;
+    background:#f4f7fb;color:var(--tx);font:13px/1.45 "Segoe UI",system-ui,Arial,sans-serif;border:1px solid var(--bo);border-radius:10px;box-shadow:0 12px 32px rgba(16,19,26,.22);overflow:hidden}
   #roboPD *{box-sizing:border-box}
-  #roboPD header{display:flex;align-items:center;gap:8px;padding:10px 12px;background:#0b5cad;color:#fff;cursor:move;user-select:none}
-  #roboPD header b{flex:1;font-size:14px}
-  #roboPD header button{background:transparent;border:1px solid rgba(255,255,255,.5);color:#fff;border-radius:6px;padding:2px 8px;cursor:pointer}
-  #roboPD nav{display:flex;border-bottom:1px solid #e3e8ef}
-  #roboPD nav button{flex:1;border:0;background:none;padding:9px;cursor:pointer;font:inherit;color:#5a6475;border-bottom:2px solid transparent}
-  #roboPD nav button.on{color:#0b5cad;border-color:#0b5cad;font-weight:600}
+  #roboPD header{display:flex;align-items:center;gap:8px;padding:12px 14px;background:linear-gradient(135deg,var(--aze),var(--az));color:#fff;cursor:move;user-select:none}
+  #roboPD header .tit{flex:1;line-height:1.15}#roboPD header .tit b{font-size:17px;letter-spacing:.3px}#roboPD header .tit small{display:block;font-size:11px;opacity:.85}
+  #roboPD header .chip{font-size:11px;font-weight:700;padding:3px 9px;border-radius:12px;background:rgba(255,255,255,.18)}
+  #roboPD header .chip.rodando{background:#ffd75e;color:#3d2e00}#roboPD header .chip.erro{background:#ffb3b8;color:#5c0a10}#roboPD header .chip.pausado{background:#fff;color:var(--aze)}
+  #roboPD header button{background:transparent;border:1px solid rgba(255,255,255,.45);color:#fff;border-radius:6px;padding:2px 8px;cursor:pointer;font:inherit}
+  #roboPD nav{display:flex;background:#fff;border-bottom:1px solid var(--bo)}
+  #roboPD nav button{flex:1;border:0;background:none;padding:10px 6px;cursor:pointer;font:inherit;font-weight:600;color:var(--ci);border-bottom:3px solid transparent}
+  #roboPD nav button.on{color:var(--az);border-color:var(--az)}
   #roboPD .corpo{padding:12px;overflow:auto;flex:1}
-  #roboPD textarea{width:100%;height:120px;font:12px/1.4 Consolas,monospace;border:1px solid #d9e3ef;border-radius:6px;padding:8px;resize:vertical}
-  #roboPD .bt{border:1px solid #0b5cad;background:#0b5cad;color:#fff;border-radius:6px;padding:7px 12px;cursor:pointer;font:inherit;font-weight:600}
-  #roboPD .bt.sec{background:#fff;color:#0b5cad}
-  #roboPD .bt.perigo{background:#fff;color:#c1121f;border-color:#c1121f}
+  #roboPD .card{background:#fff;border:1px solid var(--bo);border-radius:10px;padding:12px;margin-bottom:10px}
+  #roboPD .card h4{margin:0 0 6px;font-size:14px}
+  #roboPD .card.erro{border-color:#f1aeb5;background:var(--erc)}#roboPD .card.erro h4{color:var(--er)}
+  #roboPD .card.pausa{border-color:#f0dca0;background:var(--anc)}#roboPD .card.ok{border-color:#a7dca7;background:var(--okc)}
+  #roboPD .card dl{margin:6px 0;display:grid;grid-template-columns:auto 1fr;gap:3px 10px}#roboPD .card dt{color:var(--ci)}#roboPD .card dd{margin:0;font-weight:600}
+  #roboPD textarea{width:100%;height:110px;font:12px/1.4 Consolas,monospace;border:1px solid var(--bo);border-radius:6px;padding:8px;resize:vertical}
+  #roboPD .bt{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--az);background:var(--az);color:#fff;border-radius:8px;padding:8px 12px;cursor:pointer;font:inherit;font-weight:600;text-decoration:none;box-shadow:0 2px 0 var(--aze)}
+  #roboPD .bt.grande{width:100%;padding:11px 12px;font-size:14px}
+  #roboPD .bt.sec{background:#fff;color:var(--az);box-shadow:none}
+  #roboPD .bt.perigo{background:#fff;color:var(--er);border-color:var(--er);box-shadow:none}
+  #roboPD .bt.verde{background:var(--ok);border-color:var(--ok);box-shadow:0 2px 0 #0a520a}
   #roboPD .bt:disabled{opacity:.45;cursor:default}
   #roboPD .linha{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:8px 0}
-  #roboPD table{width:100%;border-collapse:collapse;font-size:12px}
+  #roboPD .grade{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 0}
+  #roboPD table{width:100%;border-collapse:collapse;font-size:12px;background:#fff}
   #roboPD th,#roboPD td{text-align:left;padding:5px 6px;border-bottom:1px solid #eef1f5;vertical-align:top}
+  #roboPD tr.atual td{background:var(--anc)}
   #roboPD td.num{text-align:right;white-space:nowrap}
   #roboPD .st{display:inline-block;padding:1px 7px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;background:#eef1f5;color:#3a4352}
-  #roboPD .st.ok{background:#dff3e6;color:#13652f}#roboPD .st.erro,#roboPD .st.invalida{background:#fde4e4;color:#a10f1a}
-  #roboPD .st.verificar{background:#fff1cc;color:#7a5200}#roboPD .st.rodando{background:#dbe9f8;color:#0b5cad}
-  #roboPD .msg{font-size:11px;color:#a10f1a}#roboPD .av{font-size:11px;color:#7a5200}
-  #roboPD .barra{height:8px;background:#eef1f5;border-radius:4px;overflow:hidden}#roboPD .barra i{display:block;height:100%;background:#0b5cad}
-  #roboPD .pausa{background:#fff6dc;border:1px solid #f0d58a;border-radius:8px;padding:10px;margin:8px 0}
-  #roboPD .log div{padding:3px 0;border-bottom:1px solid #f2f4f7;font-size:12px}#roboPD .log .erro{color:#a10f1a}#roboPD .log .ok{color:#13652f}#roboPD .log .aviso{color:#7a5200}
-  #roboPD label{display:flex;gap:6px;align-items:center;cursor:pointer}
-  #roboPD .dica{color:#5a6475;font-size:12px}
+  #roboPD .st.ok{background:var(--okc);color:var(--ok)}#roboPD .st.erro,#roboPD .st.invalida{background:var(--erc);color:var(--er)}
+  #roboPD .st.verificar{background:var(--anc);color:var(--an)}#roboPD .st.rodando{background:var(--azc);color:var(--az)}
+  #roboPD .msg{font-size:11px;color:var(--er)}#roboPD .av{font-size:11px;color:var(--an)}
+  #roboPD .barra{height:10px;background:#e3e9f0;border-radius:5px;overflow:hidden;display:flex}#roboPD .barra i{display:block;height:100%}
+  #roboPD .passos{list-style:none;margin:6px 0 0;padding:0;columns:2;font-size:12px}
+  #roboPD .passos li{padding:2px 0;color:var(--ci)}#roboPD .passos li.feito{color:var(--ok)}#roboPD .passos li.agora{color:var(--az);font-weight:700}
+  #roboPD .log div{padding:4px 0;border-bottom:1px solid #e9edf2;font-size:12px}#roboPD .log .erro{color:var(--er)}#roboPD .log .ok{color:var(--ok)}#roboPD .log .aviso{color:var(--an)}
+  #roboPD label.op{display:flex;gap:6px;align-items:center;cursor:pointer;margin:4px 0}
+  #roboPD details{margin-top:6px}#roboPD summary{cursor:pointer;font-weight:600;color:var(--az)}
+  #roboPD .dica{color:var(--ci);font-size:12px}
   #roboPD.min .corpo,#roboPD.min nav{display:none}
-  #roboPD.lado{position:relative;top:auto;right:auto;width:400px;flex:none;height:100%;max-height:none;border:0;border-right:1px solid #d9e3ef;border-radius:0;box-shadow:none}
-  #roboPD.lado header{cursor:default}#roboPD.lado.min{width:170px}
+  #roboPD.lado{position:relative;top:auto;right:auto;width:410px;flex:none;height:100%;max-height:none;border:0;border-right:1px solid var(--bo);border-radius:0;box-shadow:none}
+  #roboPD.lado header{cursor:default}#roboPD.lado.min{width:190px}
   `;
 
   function montar() {
@@ -868,53 +1015,115 @@
     desenhar();
   }
 
+  function estadoAtual() {
+    if (E.erro) return ['erro', 'Erro'];
+    if (E.rodando && E.pausado) return ['pausado', E.pausaTipo === 'conferir' ? 'Conferir' : 'Pausado'];
+    if (E.rodando || navegando) return ['rodando', navegando && !E.rodando ? 'Abrindo' : 'Emitindo'];
+    return ['', 'Pronto'];
+  }
+
   function desenhar() {
     if (!painel) return;
+    // não redesenha enquanto a pessoa digita na planilha
+    const ativo = document.activeElement;
+    if (ativo && ativo.dataset && ativo.dataset.id === 'txt' && painel.contains(ativo) && aba === 'planilha' && desenhar.pular) return;
     painel.classList.toggle('min', minimizado);
-    const validas = E.linhas.filter((l) => l.status !== 'invalida');
-    const feitas = E.linhas.filter((l) => ['ok', 'erro', 'verificar', 'pulada'].includes(l.status)).length;
-    const pct = validas.length ? Math.round((feitas / validas.length) * 100) : 0;
-    const estado = E.rodando ? (E.pausado ? 'Pausado' : 'Rodando') : 'Parado';
+    const [cls, txtEstado] = estadoAtual();
     let corpo = '';
-    if (aba === 'planilha') {
-      const total = E.linhas.reduce((a, l) => a + (l.status !== 'invalida' ? valorNumero(l.c.valor) : 0), 0);
-      corpo = `
-        <p class="dica">Escolha o arquivo da planilha (.xlsx ou .csv, colunas A a L, primeira aba) ou copie as linhas no Excel e cole aqui. Pode ter cabeçalho.</p>
-        <div class="linha"><label class="bt sec" style="display:inline-flex">Abrir arquivo do Excel<input type="file" data-id="arquivo" accept=".xlsx,.csv,.txt" style="display:none" ${E.rodando ? 'disabled' : ''}></label><span class="dica">${esc(E.nomeArquivo || '')}</span></div>
-        <textarea data-id="txt" placeholder="01/12/2026	15/12/2026	...">${esc(E.texto || '')}</textarea>
-        <div class="linha"><button class="bt" data-a="validar" ${E.rodando ? 'disabled' : ''}>Conferir planilha</button>
-        <span class="dica">${E.linhas.length ? esc(validas.length + ' de ' + E.linhas.length + ' linhas prontas · R$ ' + total.toLocaleString('pt-BR', { minimumFractionDigits: 2 })) : ''}</span></div>
-        ${tabela()}`;
-    } else if (aba === 'execucao') {
-      corpo = `
-        <div class="linha" style="justify-content:space-between"><b>${estado}</b><span class="dica">${feitas} de ${validas.length} · ${esc(resumo())}</span></div>
-        <div class="barra"><i style="width:${pct}%"></i></div>
-        ${etapaTxt && E.rodando ? `<p class="dica">Linha ${esc((linhaAtual() || {}).n || '')}: ${esc(etapaTxt)}…</p>` : ''}
-        ${E.pausado ? `<div class="pausa">${esc(E.motivoPausa || 'Pausado.')}<div class="linha"><button class="bt" data-a="continuar">Continuar</button><button class="bt sec" data-a="pular">Pular linha</button></div></div>` : ''}
-        <div class="linha">
-          ${!E.rodando ? `<button class="bt" data-a="iniciar" ${validas.some((l) => l.status === 'pendente') ? '' : 'disabled'}>Iniciar</button>` : ''}
-          ${E.rodando && !E.pausado ? `<button class="bt sec" data-a="pausar">Pausar</button>` : ''}
-          ${E.rodando ? `<button class="bt perigo" data-a="parar">Parar</button>` : ''}
-          <button class="bt sec" data-a="refazer" ${E.rodando ? 'disabled' : ''}>Refazer linhas com erro</button>
-        </div>
-        <label><input type="checkbox" data-id="conferir" ${E.conferir ? 'checked' : ''}> Parar antes de contabilizar cada PD para eu conferir</label>
-        <label><input type="checkbox" data-id="lento" ${E.lento ? 'checked' : ''}> Modo lento (SIAFE instável)</label>
-        ${tabela(true)}`;
-    } else {
-      corpo = `
-        <div class="linha"><button class="bt sec" data-a="copiar">Copiar resultado (cola no Excel)</button><button class="bt sec" data-a="diag">Copiar diagnóstico</button><button class="bt sec" data-a="limparlog">Limpar histórico</button></div>
-        <div class="log">${E.log.slice().reverse().map((l) => `<div class="${l.tipo}">${esc(l.h)} · ${esc(l.txt)}</div>`).join('') || '<p class="dica">Nada ainda.</p>'}</div>`;
-    }
+    if (aba === 'emitir') corpo = abaEmitir();
+    else if (aba === 'planilha') corpo = abaPlanilha();
+    else corpo = abaHistorico();
     painel.innerHTML = `
-      <header><b>RPV · PD Orçamentária <small style="font-weight:400;opacity:.8">v${VERSAO}</small></b><span>${estado}${E.linhas.length ? ' · ' + pct + '%' : ''}</span><button data-a="min">${minimizado ? 'Abrir' : 'Minimizar'}</button><button data-a="fechar" title="Fechar o robô e voltar ao SIAFE normal">✖</button></header>
-      <nav>${[['planilha', 'Planilha'], ['execucao', 'Execução'], ['historico', 'Histórico']].map(([k, n]) => `<button data-aba="${k}" class="${aba === k ? 'on' : ''}">${n}</button>`).join('')}</nav>
+      <header><div class="tit"><b>RPV</b><small>PD Orçamentária · v${VERSAO}</small></div><span class="chip ${cls}">${txtEstado}</span>
+        <button data-a="min" title="${minimizado ? 'Abrir o painel' : 'Diminuir o painel'}">${minimizado ? 'Abrir' : '–'}</button><button data-a="fechar" title="Fechar o RPV e voltar ao SIAFE normal">✖</button></header>
+      <nav>${[['emitir', 'Emitir'], ['planilha', 'Planilha'], ['historico', 'Histórico']].map(([k, n]) => `<button data-aba="${k}" class="${aba === k ? 'on' : ''}">${n}</button>`).join('')}</nav>
       <div class="corpo">${corpo}</div>`;
+  }
+
+  function barra(c, total) {
+    const p = (n) => (total ? (n / total) * 100 : 0) + '%';
+    return `<div class="barra"><i style="width:${p(c.ok)};background:var(--ok)"></i><i style="width:${p(c.verificar)};background:#e0b100"></i><i style="width:${p(c.erro)};background:var(--er)"></i><i style="width:${p(c.pulada)};background:#9aa6b4"></i></div>`;
+  }
+
+  function abaEmitir() {
+    if (!E.linhas.length) {
+      return `<div class="card"><h4>1. Abra a planilha das PDs</h4>
+        <p class="dica">Arquivo .xlsx ou .csv, no formato da planilha modelo do RPV.</p>
+        <label class="bt grande">📂 Abrir planilha do Excel<input type="file" data-id="arquivo" accept=".xlsx,.csv,.txt" style="display:none"></label>
+        <div class="linha"><a class="bt sec" href="${MODELO_URL}" target="_blank" rel="noopener">⬇ Planilha modelo</a><button class="bt sec" data-aba="planilha">Colar linhas</button></div></div>
+        ${cardTela()}`;
+    }
+    const c = contar();
+    const validas = E.linhas.filter((l) => l.status !== 'invalida');
+    const L = (E.erro && E.linhas.find((l) => l.n === E.erro.n)) || linhaAtual();
+    const feitas = c.ok + c.erro + c.verificar + c.pulada;
+    let h = `<div class="card"><div class="linha" style="justify-content:space-between;margin-top:0"><b>${feitas} de ${validas.length} PDs</b><span class="dica">${c.ok} emitidas · ${c.erro} erro · ${c.pulada} puladas${c.verificar ? ' · ' + c.verificar + ' conferir' : ''}</span></div>${barra(c, validas.length)}
+      ${E.nomeArquivo ? `<p class="dica" style="margin:6px 0 0">Planilha: ${esc(E.nomeArquivo)}</p>` : ''}</div>`;
+    if (E.erro) {
+      const er = E.erro;
+      h += `<div class="card erro"><h4>Parou na linha ${esc(er.n)} · ${esc(er.onde)}</h4>
+        <dl><dt>O que houve</dt><dd>${esc(er.oque)}</dd><dt>O que fazer</dt><dd style="font-weight:400">${esc(er.fazer)}</dd>${er.siafe ? `<dt>SIAFE disse</dt><dd style="font-weight:400">${esc(er.siafe)}</dd>` : ''}</dl>
+        <div class="grade"><button class="bt" data-a="err-tentar" ${L && L.contabilizado ? 'disabled' : ''}>↻ Tentar de novo</button><button class="bt sec" data-a="err-pular">⏭ Pular e ir para a próxima</button></div>
+        <button class="bt perigo" data-a="err-parar">■ Parar</button>
+        <details><summary>Detalhe técnico</summary><p class="dica">${esc(er.tecnico)}</p></details></div>`;
+    } else if (E.rodando && E.pausado) {
+      const conferir = E.pausaTipo === 'conferir';
+      h += `<div class="card pausa"><h4>${conferir ? 'Confira a PD antes de contabilizar' : 'Pausado'}</h4><p style="margin:0 0 6px">${esc(E.motivoPausa)}</p>
+        <div class="grade"><button class="bt ${conferir ? 'verde' : ''}" data-a="continuar">${conferir ? '✔ Contabilizar e seguir' : '▶ Continuar'}</button><button class="bt sec" data-a="pular">⏭ Pular esta PD</button></div></div>`;
+    }
+    if (E.rodando && L) {
+      h += `<div class="card"><h4>PD da linha ${L.n}${L.tentativas > 1 ? ' (tentativa ' + L.tentativas + ')' : ''}</h4>
+        <dl><dt>NL</dt><dd>${esc(L.c.nl)}</dd><dt>UG</dt><dd>${esc(L.c.ugLiq)} → ${esc(L.c.ugPag)}</dd><dt>Competência</dt><dd>${esc(L.c.competencia)}</dd>${L.valorUsado ? `<dt>Valor</dt><dd>R$ ${esc(L.valorUsado)}</dd>` : ''}${L.c.regularizacao ? '<dt>Regularização</dt><dd>Sim</dd>' : ''}</dl>
+        <ul class="passos">${ETAPAS.filter((e) => e !== 'OB de regularização' || L.c.regularizacao).map((e) => { const i = ETAPAS.indexOf(e); return `<li class="${i < etapaIdx ? 'feito' : i === etapaIdx ? 'agora' : ''}">${i < etapaIdx ? '✓' : i === etapaIdx ? '●' : '○'} ${esc(e)}</li>`; }).join('')}</ul>
+        ${etapaTxt ? `<p class="dica" style="margin:6px 0 0">Agora: ${esc(etapaTxt)}…</p>` : ''}
+        ${E.erro ? '' : E.pausado ? '<button class="bt perigo" data-a="parar">■ Parar</button>' : `<div class="grade"><button class="bt sec" data-a="pausar">⏸ Pausar</button><button class="bt sec" data-a="pular" ${L.contabilizado ? 'disabled' : ''}>⏭ Pular esta PD</button></div><button class="bt perigo" data-a="parar">■ Parar</button>`}</div>`;
+    }
+    if (!E.rodando) {
+      const prox = L;
+      h += cardTela();
+      h += `<div class="card"><h4>${prox ? 'Próxima: linha ' + prox.n + ' · NL ' + esc(prox.c.nl) : 'Nenhuma PD na fila'}</h4>
+        <button class="bt grande verde" data-a="uma" ${prox && !navegando ? '' : 'disabled'}>▶ Preencher esta PD</button>
+        <div class="grade"><button class="bt" data-a="todas" ${prox && !navegando ? '' : 'disabled'}>▶▶ Emitir todas (${c.pendente})</button><button class="bt sec" data-a="abrirpd" ${navegando ? 'disabled' : ''}>＋ Abrir PD nova</button></div>
+        ${c.erro || c.pulada ? `<button class="bt sec" data-a="refazer">↻ Refazer as ${c.erro + c.pulada} com erro/puladas</button>` : ''}
+        <details><summary>Opções</summary>
+          <p class="dica" style="margin:6px 0 2px">Antes de contabilizar:</p>
+          ${[['primeira', 'Parar para eu conferir só a primeira PD'], ['todas', 'Parar para eu conferir todas'], ['nenhuma', 'Não parar (contabiliza direto)']].map(([v, t]) => `<label class="op"><input type="radio" name="rpvconf" data-id="conferirModo" value="${v}" ${E.conferirModo === v ? 'checked' : ''}> ${t}</label>`).join('')}
+          <label class="op"><input type="checkbox" data-id="seguirComErro" ${E.seguirComErro ? 'checked' : ''}> Se der erro, pular sozinho para a próxima</label>
+          <label class="op"><input type="checkbox" data-id="lento" ${E.lento ? 'checked' : ''}> Modo lento (SIAFE instável)</label>
+        </details></div>`;
+    }
+    h += tabela(true);
+    return h;
+  }
+
+  function cardTela() {
+    if (navegando) return `<div class="card"><b>Abrindo PD Orçamentária > + Inserir…</b><p class="dica" style="margin:4px 0 0">${esc(etapaTxt)}</p></div>`;
+    if (E.avisoTela && E.avisoTela !== 'ok') return `<div class="card erro"><h4>Não abri a tela de PD nova</h4><p style="margin:0 0 6px">${esc(E.avisoTela)}</p><button class="bt" data-a="abrirpd">↻ Tentar abrir de novo</button></div>`;
+    return '';
+  }
+
+  function abaPlanilha() {
+    const validas = E.linhas.filter((l) => l.status !== 'invalida');
+    return `<div class="card"><h4>Planilha das PDs</h4>
+        <div class="linha" style="margin-top:0"><label class="bt">📂 Abrir arquivo do Excel<input type="file" data-id="arquivo" accept=".xlsx,.csv,.txt" style="display:none" ${E.rodando ? 'disabled' : ''}></label><a class="bt sec" href="${MODELO_URL}" target="_blank" rel="noopener">⬇ Modelo</a></div>
+        ${E.nomeArquivo ? `<p class="dica">Aberta: ${esc(E.nomeArquivo)}</p>` : ''}
+        <p class="dica">Ou copie as linhas no Excel (colunas A a L) e cole aqui:</p>
+        <textarea data-id="txt" placeholder="15/12/2026	15/12/2026	123422	2026NL01234	123422	...">${esc(E.texto || '')}</textarea>
+        <div class="linha"><button class="bt sec" data-a="validar" ${E.rodando ? 'disabled' : ''}>Conferir o que colei</button>
+        <span class="dica">${E.linhas.length ? esc(validas.length + ' de ' + E.linhas.length + ' linhas prontas') : ''}</span></div></div>
+        ${tabela(false)}`;
+  }
+
+  function abaHistorico() {
+    return `<div class="linha"><button class="bt sec" data-a="copiar">📋 Copiar resultado (Excel)</button><button class="bt sec" data-a="diag">🩺 Copiar diagnóstico</button><button class="bt sec" data-a="limparlog">Limpar</button></div>
+      <div class="card log">${E.log.slice().reverse().map((l) => `<div class="${l.tipo}">${esc(l.h)} · ${esc(l.txt)}</div>`).join('') || '<p class="dica">Nada ainda.</p>'}</div>`;
   }
 
   function tabela(curta) {
     if (!E.linhas.length) return '';
+    const atual = (linhaAtual() || {}).n;
     return `<table><thead><tr><th>Linha</th><th>NL</th><th>Comp.</th><th class="num">Valor</th><th>Situação</th></tr></thead><tbody>
-      ${E.linhas.map((l) => `<tr><td>${l.n}</td><td>${esc(l.c.nl)}${l.c.regularizacao ? ' <span class="dica">(reg.)</span>' : ''}</td><td>${esc(l.c.competencia)}</td><td class="num">${esc(l.valorUsado || l.c.valor)}</td>
+      ${E.linhas.map((l) => `<tr class="${E.rodando && l.n === atual ? 'atual' : ''}"><td>${l.n}</td><td>${esc(l.c.nl)}${l.c.regularizacao ? ' <span class="dica">(reg.)</span>' : ''}</td><td>${esc(l.c.competencia)}</td><td class="num">${esc(l.valorUsado || l.c.valor)}</td>
         <td><span class="st ${l.status}">${ROTULO[l.status] || l.status}</span>${l.pd ? ' ' + esc(l.pd) : ''}
         ${l.msg && l.status !== 'ok' ? `<div class="msg">${esc(l.msg)}</div>` : ''}${!curta && l.avisos.length ? `<div class="av">${esc(l.avisos.join('; '))}</div>` : ''}</td></tr>`).join('')}
       </tbody></table>`;
@@ -928,36 +1137,24 @@
         E.texto = txt;
         E.nomeArquivo = arq.name;
         E.linhas = lerPlanilha(txt);
-        log('Planilha "' + arq.name + '" aberta: ' + E.linhas.length + ' linhas.');
+        const ok = E.linhas.filter((l) => l.status !== 'invalida').length;
+        log('Planilha "' + arq.name + '" aberta: ' + ok + ' de ' + E.linhas.length + ' linhas prontas.');
+        aba = E.linhas.some((l) => l.status === 'invalida' || l.avisos.length) ? 'planilha' : 'emitir';
+        desenhar();
       }).catch((e) => log('Não consegui ler "' + arq.name + '": ' + e.message, 'erro'));
       return;
     }
-    if (id === 'conferir' || id === 'lento') {
-      E[id] = ev.target.checked;
-      salvar();
-    }
+    if (id === 'conferirModo') { E.conferirModo = ev.target.value; E.jaConferiu = false; return salvar(); }
+    if (id === 'seguirComErro' || id === 'lento') { E[id] = ev.target.checked; salvar(); }
   }
   function soltarPausa(pular) {
     E.pausado = false;
     E.motivoPausa = '';
     const r = pausaResolver;
     pausaResolver = null;
-    if (r) {
-      pularPendente = !!pular;
-      salvar();
-      r();
-      return;
-    }
-    // a página foi recarregada durante a pausa: ninguém está esperando
-    if (pular) {
-      const L = linhaAtual();
-      if (L && !L.contabilizado) {
-        L.status = 'pulada';
-        L.msg = 'pulada pelo usuário';
-      }
-    }
+    pularPendente = !!pular;
     salvar();
-    if (E.rodando) executar();
+    if (r) r();
   }
 
   function aoClicar(ev) {
@@ -967,7 +1164,7 @@
     const a = b.dataset.a;
     if (a === 'min') { minimizado = !minimizado; try { localStorage.setItem(CHAVE + '.min', minimizado ? '1' : ''); } catch (e) {} return desenhar(); }
     if (a === 'fechar') {
-      if (E.rodando && !E.pausado) return log('Pause ou pare o robô antes de fechar.', 'aviso');
+      if (E.rodando && !E.pausado && !E.erro) return log('Pause ou pare o RPV antes de fechar.', 'aviso');
       location.href = QUADRO.contentWindow.location.href;
       return;
     }
@@ -975,29 +1172,30 @@
       E.texto = painel.querySelector('[data-id="txt"]').value;
       E.nomeArquivo = '';
       E.linhas = lerPlanilha(E.texto);
-      E.idx = 0;
       salvar();
-      if (!E.linhas.length) alertaPainel('Nenhuma linha encontrada.');
+      if (!E.linhas.length) log('Nenhuma linha encontrada.', 'aviso');
       return;
     }
-    if (a === 'iniciar') {
-      E.rodando = true; E.pausado = false; E.idx = 0; E.etapa = '';
-      log('Iniciado: ' + E.linhas.filter((l) => l.status === 'pendente').length + ' linhas na fila.');
-      aba = 'execucao';
-      salvar();
-      executar();
-      return;
-    }
+    if (a === 'uma' || a === 'todas') return comecar(a);
+    if (a === 'abrirpd') return prepararInserir();
     if (a === 'pausar') {
       E.pausado = true;
+      E.pausaTipo = '';
       E.motivoPausa = 'Pausado por você. Clique em Continuar para seguir de onde parou.';
       return salvar();
     }
     if (a === 'continuar') return soltarPausa(false);
     if (a === 'pular') {
       const L = linhaAtual();
-      return soltarPausa(!!(L && !L.contabilizado));
+      if (L && L.contabilizado) return log('Esta PD já foi contabilizada: não dá para pular.', 'aviso');
+      if (E.pausado) return soltarPausa(true);
+      pularPendente = true; // o robô pula no próximo passo
+      log('Pulando a linha ' + (L ? L.n : '') + '…', 'aviso');
+      return;
     }
+    if (a === 'err-tentar') return escolher_('tentar');
+    if (a === 'err-pular') return escolher_('pular');
+    if (a === 'err-parar') return escolher_('parar');
     if (a === 'parar') {
       E.rodando = false; E.pausado = false; cancelar = true;
       const L = E.linhas.find((l) => l.status === 'rodando');
@@ -1008,15 +1206,14 @@
       return;
     }
     if (a === 'refazer') {
-      E.linhas.forEach((l) => { if (l.status === 'erro' || l.status === 'pulada') { l.status = 'pendente'; l.msg = ''; l.contabilizado = false; } });
-      E.idx = 0;
+      E.linhas.forEach((l) => { if (l.status === 'erro' || l.status === 'pulada') { l.status = 'pendente'; l.msg = ''; l.contabilizado = false; l.tentativas = 0; } });
       salvar();
       return;
     }
     if (a === 'copiar') {
-      const cab = ['Linha', 'Data programação', 'NL', 'Competência', 'Valor', 'Situação', 'PD', 'Observação'].join('\t');
-      const txt = [cab].concat(E.linhas.map((l) => [l.n, l.c.dataProg, l.c.nl, l.c.competencia, l.valorUsado || l.c.valor, ROTULO[l.status] || l.status, l.pd, l.msg].join('\t'))).join('\n');
-      navigator.clipboard.writeText(txt).then(() => alertaPainel('Resultado copiado. Cole no Excel.'), () => alertaPainel('Não consegui copiar.'));
+      const cab = ['Linha', 'Data programação', 'NL', 'UG', 'Competência', 'Valor', 'Situação', 'PD', 'Observação'].join('\t');
+      const txt = [cab].concat(E.linhas.map((l) => [l.n, l.c.dataProg, l.c.nl, l.c.ugLiq, l.c.competencia, l.valorUsado || l.c.valor, ROTULO[l.status] || l.status, l.pd, l.msg].join('\t'))).join('\n');
+      navigator.clipboard.writeText(txt).then(() => log('Resultado copiado. Cole no Excel.'), () => log('Não consegui copiar.', 'erro'));
       return;
     }
     if (a === 'diag') {
@@ -1090,12 +1287,25 @@
     QUADRO.src = url;
     protegerSaida(window);
     window.addEventListener('beforeunload', (ev) => { if (E.rodando) { ev.preventDefault(); ev.returnValue = ''; } });
-    // execução que ficou pela metade (aba fechada, F5...): espera o usuário
+    // execução que ficou pela metade (aba fechada, F5...): volta para a fila, sem perder nada
     if (E.rodando) {
-      E.pausado = true;
-      E.motivoPausa = 'Havia uma execução em andamento. Deixe o SIAFE numa tela qualquer e clique em Continuar para seguir de onde parou.';
-      aba = 'execucao';
+      E.rodando = false;
+      E.pausado = false;
+      E.erro = null;
+      E.linhas.forEach((l) => { if (l.status === 'rodando') l.status = l.contabilizado ? 'verificar' : 'pendente'; });
+      log('O RPV foi fechado no meio da emissão. As PDs que faltavam continuam na fila.', 'aviso');
     }
+    E.pausado = false;
+    E.erro = null;
+    E.avisoTela = '';
+    aba = 'emitir';
+    // assim que o SIAFE carregar no quadro, vai direto para PD Orçamentária > + Inserir
+    let primeira = true;
+    QUADRO.addEventListener('load', () => {
+      if (!primeira) return;
+      primeira = false;
+      setTimeout(() => prepararInserir(), 500);
+    });
     window.__roboPD = { mostrar: () => { fundo.style.display = 'flex'; desenhar(); } };
     montar();
     // painel fixo à esquerda, SIAFE à direita (igual às outras ferramentas)

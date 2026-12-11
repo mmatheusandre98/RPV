@@ -105,7 +105,7 @@
     <div class="navegador">
       <div class="barra"><span>←&nbsp; →&nbsp; ⟳</span><span class="url">siafe2.fazenda.rj.gov.br/Siafe/faces/…</span></div>
       <div class="fav"><span>★ Favoritos</span><span class="novo">▶ RPV</span></div>
-      <div class="tela"><div class="esq"><b>RPV</b><div>Linha 1 · OK</div><div>Linha 2 · Em andamento</div><div>Linha 3 · Na fila</div></div><div class="dir">(SIAFE-Rio2)</div></div>
+      <div class="tela"><div class="esq"><b>RPV</b><div>Linha 2 · Emitida</div><div>Linha 3 · Preenchendo</div><div>Linha 4 · Na fila</div></div><div class="dir">(SIAFE-Rio2)</div></div>
     </div>
     <p class="legenda">Quando sair uma versão nova, é só arrastar de novo e substituir o antigo.</p>
   </div></div>
@@ -140,11 +140,12 @@
   <div class="fluxo">
     <div>1. Abre a planilha</div><div>2. Preenche a PD</div><div class="voce">3. Você: confere</div><div>4. Contabiliza</div><div>5. Anota o nº da PD</div>
   </div>
-  <div class="passo"><div class="b">a</div><div class="c"><p>Entre no <b>SIAFE-Rio2</b> normalmente (com o código MFA) e clique em <b>▶ RPV</b> na barra de favoritos. O painel fica à esquerda e o SIAFE à direita.</p></div></div>
-  <div class="passo"><div class="b">b</div><div class="c"><p>Aba <b>Planilha</b>: <b>Abrir arquivo do Excel</b> (ou cole as linhas e clique em <b>Conferir planilha</b>). Linhas com problema ficam marcadas e não rodam.</p></div></div>
-  <div class="passo"><div class="b">c</div><div class="c"><p>Aba <b>Execução</b>: <b>Iniciar</b>. O robô preenche a PD e <b>para antes de contabilizar</b> para você conferir: clique em <b>Continuar</b> ou <b>Pular linha</b>. Quando confiar, desmarque essa opção e ele segue sozinho.</p></div></div>
-  <div class="passo"><div class="b">d</div><div class="c"><p>Aba <b>Histórico</b>: <b>Copiar resultado</b> e cole no Excel (linha, NL, competência, valor, situação e número da PD).</p></div></div>
-  <div class="dica">Enquanto o robô roda, não mexa no SIAFE dessa aba: para consultas, abra outra aba. Se a aba fechar no meio, clique no botão de novo: ele lembra onde parou. Se cair depois do Contabilizar, a linha fica como <b>Conferir</b> para você olhar no SIAFE e não sair PD em dobro.</div>
+  <div class="passo"><div class="b">a</div><div class="c"><p>Entre no <b>SIAFE-Rio2</b> normalmente (com o código MFA) e clique em <b>▶ RPV</b> na barra de favoritos. O painel fica à esquerda, o SIAFE à direita, e o RPV já abre sozinho <b>Execução › Execução Financeira › PD Orçamentária › + Inserir</b>. Se não abrir, clique em <b>＋ Abrir PD nova</b>.</p></div></div>
+  <div class="passo"><div class="b">b</div><div class="c"><p><b>📂 Abrir planilha do Excel</b> (ou aba <b>Planilha</b> para colar as linhas). Linhas com problema ficam marcadas e não rodam.</p></div></div>
+  <div class="passo"><div class="b">c</div><div class="c"><p><b>▶ Preencher esta PD</b> faz só a próxima. <b>▶▶ Emitir todas</b> preenche, contabiliza e já abre o <b>+ Inserir</b> da próxima, até acabar. Por padrão ele para antes de contabilizar <b>só a primeira PD</b> para você conferir (em <b>Opções</b>: todas ou nenhuma). A qualquer hora: <b>⏸ Pausar</b>, <b>⏭ Pular esta PD</b> ou <b>■ Parar</b>.</p></div></div>
+  <div class="passo"><div class="b">d</div><div class="c"><p>Se der erro, aparece um <b>cartão vermelho</b> dizendo <b>onde parou</b>, <b>o que houve</b>, <b>o que fazer</b> e o que o SIAFE disse, com <b>↻ Tentar de novo</b>, <b>⏭ Pular e ir para a próxima</b> e <b>■ Parar</b>.</p></div></div>
+  <div class="passo"><div class="b">e</div><div class="c"><p>Aba <b>Histórico</b>: <b>Copiar resultado</b> e cole no Excel (linha, NL, competência, valor, situação e número da PD).</p></div></div>
+  <div class="dica">Enquanto o robô roda, não mexa no SIAFE dessa aba: para consultas, abra outra aba. Se a aba fechar no meio, clique no botão de novo: as PDs que faltavam continuam na fila. Se cair depois do Contabilizar, a linha fica como <b>Conferir</b> para você olhar no SIAFE e não sair PD em dobro.</div>
 </section>
 
 <section>
@@ -154,10 +155,11 @@
     <li><b>Sem CPF e senha dentro do código.</b> O login é o seu, normal, com MFA.</li>
     <li>Abre o .xlsx direto (ou .csv, ou linhas coladas), com ou sem cabeçalho.</li>
     <li>Confere antes: datas que não existem, competência, valor, colunas faltando, vencimento antes da programação e NL repetida com o mesmo valor.</li>
-    <li>Pausar, continuar, pular linha, parar e refazer só as linhas com erro.</li>
+    <li>Abre sozinho a tela + Inserir e, depois de cada PD, já vai para a próxima.</li>
+    <li>Pausar, continuar, pular a PD a qualquer hora, parar e refazer só as com erro ou puladas.</li>
     <li>Domicílio de destino sempre BCO AUTENT; origem pela UG (123422 = 4237, 123400 = 3123). Clica no campo, digita e clica fora para o SIAFE completar.</li>
     <li>No item, escolhe sempre a operação "Pagamento da despesa empenhada e liquidada no Exercício Atual" (pelo texto, qualquer que seja o código) e copia o saldo disponível para o Valor.</li>
-    <li>O erro diz em que etapa parou (ex.: "Item: operação patrimonial") e o número de cada PD emitida fica anotado.</li>
+    <li>O erro é explicado: onde parou, o que houve, o que fazer e a mensagem do SIAFE. O número de cada PD emitida fica anotado.</li>
     <li>Modo lento para dias em que o SIAFE está instável.</li>
   </ul>
 </section>

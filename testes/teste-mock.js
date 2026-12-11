@@ -26,6 +26,8 @@ const quadroUrl = (pg) => pg.evaluate(() => document.querySelector('#roboPD-fund
   const pg = await b.newPage({ viewport: { width: 1366, height: 800 } });
   pg.on('pageerror', (e) => console.log('ERRO NA PÁGINA:', e.message));
   pg.on('dialog', (d) => d.dismiss());
+  const visitas = [];
+  pg.on('framenavigated', (f) => { if (f !== pg.mainFrame()) visitas.push(new URL(f.url()).pathname.replace('/Siafe/faces/', '')); });
   try {
     // 1) página de instalação: monta o botão e confere a planilha
     await pg.goto(`http://localhost:${PORTA}/`);
@@ -35,13 +37,13 @@ const quadroUrl = (pg) => pg.evaluate(() => document.querySelector('#roboPD-fund
     await pg.waitForTimeout(800);
     console.log('Página:', (await pg.textContent('.kpis')).replace(/\s+/g, ' '));
     // 2) "SIAFE" simulado (tela inicial qualquer): clica no favorito
-    await pg.goto(`http://localhost:${PORTA}/Siafe/faces/inicio.jsp`).catch(() => {});
-    await pg.goto(`http://localhost:${PORTA}/Siafe/faces/execucao/financeira/execucaoFinanceiraMain.jsp`);
+    await pg.goto(`http://localhost:${PORTA}/Siafe/faces/inicio.jsp`);
     await pg.evaluate(() => localStorage.clear());
     await pg.evaluate((c) => { (0, eval)(decodeURIComponent(c.slice(11))); }, favorito);
     await pg.waitForSelector('#roboPD');
     // 3) sozinho, vai para PD Orçamentária > + Inserir
     const s0 = await ate(pg, (s) => s.avisoTela, 'abrir a PD nova');
+    console.log('Caminho no quadro:', visitas.join(' → '));
     console.log('Abriu a PD nova sozinho:', s0.avisoTela, '→', await quadroUrl(pg));
     // 4) planilha: 1 NL inexistente + as 2 do exemplo
     await pg.setInputFiles('#roboPD input[type=file]', path.join(__dirname, 'exemplo.xlsx'));
@@ -73,9 +75,9 @@ const quadroUrl = (pg) => pg.evaluate(() => document.querySelector('#roboPD-fund
     console.log('Pausou para conferir a primeira PD. Clicando em Contabilizar e seguir.');
     await pg.click('#roboPD [data-a=continuar]');
     const fim = await ate(pg, (s) => !s.rodando, 'terminar', 200);
+    console.log('Caminho no quadro:', visitas.join(' → '));
     console.log(fim.linhas.map((l) => `linha ${l.n}: ${l.status} ${l.pd || ''} ${l.msg}`).join('\n'));
     await pg.screenshot({ path: path.join(__dirname, 'tela-robo.png') });
-    // 7) refazer a que deu erro com "Preencher esta PD" (vai dar erro de novo; testa Parar)
     console.log('Campos alterados com o SIAFE ainda ocupado (deve ser 0):', await pg.evaluate(() => document.querySelector('#roboPD-fundo iframe').contentWindow.localStorage.mockAtropelos || '0'));
     console.log('PDs gravadas no SIAFE simulado:', await pg.evaluate(() => localStorage.mockPDs));
   } catch (e) {

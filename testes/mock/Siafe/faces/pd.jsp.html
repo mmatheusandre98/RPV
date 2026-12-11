@@ -1,4 +1,7 @@
-<!DOCTYPE html><html><body><h1>PD Orçamentária</h1>
+<!DOCTYPE html><html><body><div role="menubar"><span role="menuitem" onclick="setTimeout(()=>m1.style.display='block',400)">Execução</span> <span role="menuitem">Contabilidade</span></div>
+<ul id="m1" style="display:none"><li><a href="#" onclick="setTimeout(()=>m2.style.display='block',400);return false">Execução Financeira</a></li><li><a href="#">Execução Orçamentária</a></li></ul>
+<ul id="m2" style="display:none"><li><a href="#" onclick="setTimeout(()=>location.href='/Siafe/faces/lista.jsp',600);return false">PD Orçamentária</a></li><li><a href="#">PD Extraorçamentária</a></li></ul>
+<h1>PD Orçamentária</h1>
 <input id="tplSip:itxDataProgramacao::content"><input id="tplSip:itxDataVencimento::content">
 <input type="checkbox" class="xq8"><select id="tplSip:cbxTipoRegularizacao::content"><option></option><option>OB já paga por ofício</option><option>OB já encaminhada ao banco</option></select>
 <input id="tplSip:lovUgLiquidante:itxLovDec::content"><a id="tplSip:lovUgLiquidante:cmdLov">lov</a>

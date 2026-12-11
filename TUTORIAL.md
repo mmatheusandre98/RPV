@@ -31,7 +31,7 @@ Datas e valores formatados como data/número no Excel são convertidos sozinhos.
 
 ## 3. Emitir
 
-1. Entre no SIAFE-Rio2 normalmente (com MFA) e clique em **▶ RPV**. Painel à esquerda, SIAFE à direita, e o RPV já abre sozinho **Execução › Execução Financeira › PD Orçamentária › + Inserir**. Se não abrir, clique em **＋ Abrir PD nova**.
+1. Entre no SIAFE-Rio2 normalmente (com MFA) e clique em **▶ RPV**. Painel à esquerda, SIAFE à direita, e o RPV já abre sozinho **Execução › Execução Financeira › PD Orçamentária** e clica no **Inserir** do canto direito. Se não abrir, clique em **＋ Abrir PD nova**.
 2. Aba **Emitir**: **📂 Abrir planilha do Excel** (ou aba **Planilha** para colar linhas). Linhas com erro ficam marcadas e não rodam.
 3. Escolha:
    - **▶ Preencher esta PD**: preenche só a próxima da fila e para.

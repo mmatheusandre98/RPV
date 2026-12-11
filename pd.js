@@ -14,7 +14,7 @@
    * CONFIGURAÇÃO
    * ================================================================ */
   const CHAVE = 'roboPD.v1';
-  const VERSAO = '2.0';
+  const VERSAO = '2.1';
   const URL_EXECUCAO = '/Siafe/faces/execucao/financeira/execucaoFinanceiraMain.jsp';
   let QUADRO = null; // iframe com o SIAFE
   const W = () => (QUADRO ? QUADRO.contentWindow : window);
@@ -679,48 +679,105 @@
     const senha = D().querySelector('input[type=password]');
     return !!(senha && visivel(senha));
   }
-  function botaoInserir() {
-    return porTexto(['Inserir', '+ Inserir', ' Inserir']) || D().querySelector(SEL.botaoNovo);
+  const CAMINHO_MENU = ['Execução', 'Execução Financeira', 'PD Orçamentária'];
+  const normTxt = (t) => semAcento(String(t || '').replace(/[\s ]+/g, ' '));
+  // Elementos visíveis cujo texto (ou dica/título) é exatamente o procurado
+  function itensComTexto(teste) {
+    const achados = [];
+    for (const el of D().querySelectorAll('a,button,[role=menuitem],[role=button],[role=tab],[role=treeitem],li,span,td,div,label,img,input[type=button],input[type=submit]')) {
+      const t = normTxt(el.tagName === 'INPUT' ? el.value : el.textContent);
+      const dica = normTxt(el.getAttribute('title') || el.getAttribute('alt') || '');
+      if (!teste(t) && !(dica && teste(dica) && (!t || t.length < 3))) continue;
+      if (!visivel(el)) continue;
+      achados.push(el);
+    }
+    // fica só com o mais interno de cada grupo e sobe até o elemento clicável
+    return achados
+      .filter((el) => !achados.some((o) => o !== el && el.contains(o)))
+      .map((el) => el.closest('a,button,[role=menuitem],[role=button],[role=tab],[role=treeitem],input') || el);
   }
-  async function abrirNovaPD(tentativa) {
-    tentativa = tentativa || 1;
-    if (tentativa > 4) throw new Error('não consegui chegar na tela "Inserir PD Orçamentária"');
-    await aguardarSiafe();
-    if (formularioVazio()) return true;
-    if (telaDeLogin()) throw new Error('o SIAFE está na tela de login');
-    try { W().onbeforeunload = null; } catch (e) {}
-    if (E.etapa === 'busca') {
-      // estamos na lista de PD Orçamentária: clica em "+ Inserir"
-      etapa('Abrindo PD nova: + Inserir');
-      E.etapa = 'novo';
-      salvar();
-      const ins = botaoInserir();
-      if (ins) {
-        await clicarElemento(ins);
-        if (await aguardarCondicao(formularioVazio, 60000)) return true;
+  function itemDeMenu(texto) {
+    const alvo = normTxt(texto);
+    const l = itensComTexto((t) => t === alvo);
+    return l.length ? l[0] : null;
+  }
+  // O "Inserir" da lista é pequeno e fica no canto direito: se houver mais de um, pega o mais à direita
+  function botaoInserir() {
+    const l = itensComTexto((t) => /^\+?\s?inserir$/.test(t));
+    if (!l.length) {
+      const velho = D().querySelector(SEL.botaoNovo);
+      return visivel(velho) && /inserir/i.test(velho.textContent + (velho.title || '')) ? velho : null;
+    }
+    return l.sort((a, b) => b.getBoundingClientRect().right - a.getBoundingClientRect().right)[0];
+  }
+  function naListaDePD() {
+    try { return normTxt(D().body.innerText).includes('pd orcamentaria') && !!botaoInserir(); } catch (e) { return false; }
+  }
+  // Segue o menu clicando pelo texto. Se uma parte já estiver aberta, pula direto para ela.
+  async function seguirMenu() {
+    let i = 0;
+    while (i < CAMINHO_MENU.length) {
+      let pos = -1, el = null;
+      for (let j = CAMINHO_MENU.length - 1; j >= i; j--) { el = itemDeMenu(CAMINHO_MENU[j]); if (el) { pos = j; break; } }
+      if (!el) {
+        await aguardarCondicao(() => CAMINHO_MENU.slice(i).some((t) => itemDeMenu(t)), 8000);
+        for (let j = CAMINHO_MENU.length - 1; j >= i; j--) { el = itemDeMenu(CAMINHO_MENU[j]); if (el) { pos = j; break; } }
+        if (!el) return 'não achei "' + CAMINHO_MENU[i] + '" no menu do SIAFE';
       }
-      E.etapa = '';
-      return abrirNovaPD(tentativa + 1);
+      etapa('Abrindo PD nova: ' + CAMINHO_MENU.slice(0, pos + 1).join(' › '));
+      const ultima = pos === CAMINHO_MENU.length - 1;
+      const carga = ultima ? esperarCarga(30000) : null;
+      await clicarElemento(el);
+      if (ultima) {
+        await Promise.race([carga, aguardarCondicao(naListaDePD, 30000)]);
+        await aguardarSiafe();
+        return '';
+      }
+      i = pos + 1;
     }
-    const busca = D().querySelector(SEL.buscaCadastro);
-    const emExecucao = /execucaoFinanceiraMain/.test(W().location.pathname);
-    const campo = visivel(busca) ? busca : emExecucao ? D().querySelector('input[type="text"]') : null;
-    if (campo) {
-      etapa('Abrindo PD nova: PD Orçamentária');
-      E.etapa = 'busca';
-      salvar();
-      if (!campo.id) campo.id = 'roboPD-busca';
-      const carga = esperarCarga(30000);
-      await digitar('[id="' + campo.id + '"]', 'PD Orçamentária', { enter: true, sair: false });
-      await carga;
-      await esperar(1000);
-      return abrirNovaPD(tentativa + 1);
+    return '';
+  }
+  async function clicarInserir() {
+    etapa('Abrindo PD nova: + Inserir');
+    const ins = botaoInserir();
+    if (!ins) return false;
+    const carga = esperarCarga(60000);
+    await clicarElemento(ins);
+    await Promise.race([carga, aguardarCondicao(formularioVazio, 60000)]);
+    return aguardarCondicao(formularioVazio, 30000);
+  }
+  async function abrirNovaPD() {
+    let porMenu = '';
+    for (let tentativa = 1; tentativa <= 4; tentativa++) {
+      await aguardarSiafe();
+      if (formularioVazio()) return true;
+      if (telaDeLogin()) throw new Error('o SIAFE está na tela de login');
+      try { W().onbeforeunload = null; } catch (e) {}
+      // já na lista de PD Orçamentária: só falta o + Inserir
+      if (naListaDePD() && (await clicarInserir())) return true;
+      if (tentativa <= 2) {
+        // caminho do menu: Execução > Execução Financeira > PD Orçamentária
+        porMenu = await seguirMenu();
+        if (!porMenu) continue;
+      }
+      // plano B: abre a Execução Financeira pelo endereço e procura "PD Orçamentária"
+      if (!/execucaoFinanceiraMain/.test(W().location.pathname)) {
+        etapa('Abrindo PD nova: Execução Financeira');
+        await irPara(URL_EXECUCAO);
+        continue;
+      }
+      const busca = D().querySelector(SEL.buscaCadastro);
+      const campo = visivel(busca) ? busca : D().querySelector('input[type="text"]');
+      if (campo && visivel(campo)) {
+        etapa('Abrindo PD nova: PD Orçamentária');
+        if (!campo.id) campo.id = 'roboPD-busca';
+        const carga = esperarCarga(30000);
+        await digitar('[id="' + campo.id + '"]', 'PD Orçamentária', { enter: true, sair: false });
+        await carga;
+        await esperar(1000);
+      }
     }
-    etapa('Abrindo PD nova: Execução Financeira');
-    E.etapa = '';
-    salvar();
-    await irPara(URL_EXECUCAO);
-    return abrirNovaPD(tentativa + 1);
+    throw new Error('não consegui chegar na tela "Inserir PD Orçamentária"' + (porMenu ? ' (' + porMenu + ')' : ''));
   }
 
   // Explica o erro em português: onde parou, o que aconteceu e o que fazer
@@ -761,8 +818,9 @@
       oque = 'O SIAFE saiu da sessão (está pedindo login).';
       fazer = 'Faça o login de novo no quadro ao lado e clique em Tentar de novo.';
     } else if (/Inserir PD Orçamentária/.test(m)) {
-      oque = 'Não consegui abrir a tela de PD nova.';
-      fazer = 'No SIAFE ao lado, vá em Execução > Execução Financeira > PD Orçamentária > + Inserir e clique em Tentar de novo.';
+      const det = /\(([^)]+)\)/.exec(m);
+      oque = 'Não consegui abrir a tela de PD nova' + (det ? ': ' + det[1] : '') + '.';
+      fazer = 'No SIAFE ao lado, vá em Execução › Execução Financeira › PD Orçamentária e clique no Inserir (canto direito). Com a tela aberta, clique em Tentar de novo. Se repetir, mande o diagnóstico (aba Histórico).';
     }
     if (L && L.contabilizado) {
       fazer = 'ATENÇÃO: o Contabilizar já tinha sido confirmado. Confira no SIAFE se a PD saiu ANTES de emitir de novo.';
